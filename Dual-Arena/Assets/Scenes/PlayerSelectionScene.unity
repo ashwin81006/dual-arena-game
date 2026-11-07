@@ -165,7 +165,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PlayerSelectionManager
   leftColumn: {fileID: 1460838551}
   rightColumn: {fileID: 1865690987}
-  playerRowPrefab: {fileID: 7224123942953749322, guid: 0042bc57fea2c1245a79f44c5f3f9aa6, type: 3}
+  playerRowPrefab: {fileID: 4329827385342263268, guid: a58646f9c33299649a6663142da89557, type: 3}
   registerPanel: {fileID: 1656792147}
   selectedPlayers: []
   passwordManager: {fileID: 8350165152480955045}
@@ -2146,12 +2146,12 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 0cd44c1031e13a943bb63640046fad76, type: 3}
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.CanvasScaler
-  m_UiScaleMode: 0
+  m_UiScaleMode: 1
   m_ReferencePixelsPerUnit: 100
   m_ScaleFactor: 1
-  m_ReferenceResolution: {x: 800, y: 600}
+  m_ReferenceResolution: {x: 1920, y: 1080}
   m_ScreenMatchMode: 0
-  m_MatchWidthOrHeight: 0
+  m_MatchWidthOrHeight: 0.5
   m_PhysicalUnit: 3
   m_FallbackScreenDPI: 96
   m_DefaultSpriteDPI: 96
@@ -4220,6 +4220,7 @@ MonoBehaviour:
   createdTournamentID: 0
   fetchedTournaments: []
   fetchedMatches: []
+  rulesJSON: 
   tournamentStatsJSON: 
   fetchedUsers: []
 --- !u!4 &2068668778
@@ -5540,7 +5541,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PasswordManager
   panel: {fileID: 9055691744808848963}
   inputField: {fileID: 8263651020676874239}
-  stat: {fileID: 0}
+  stat: {fileID: 421491687}
   api: {fileID: 2068668777}
 --- !u!114 &8757354359291671329
 MonoBehaviour:

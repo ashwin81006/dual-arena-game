@@ -70,6 +70,12 @@ public class PlayerStatsUI : MonoBehaviour
 
         usernameDropdown.ClearOptions();
         usernameDropdown.AddOptions(api.fetchedUsers);
+
+        if (!string.IsNullOrEmpty(GameData.currentUser))
+        {
+            int idx = api.fetchedUsers.IndexOf(GameData.currentUser);
+            if (idx >= 0) usernameDropdown.value = idx;
+        }
     }
 
     public void LoginAndShowStats()

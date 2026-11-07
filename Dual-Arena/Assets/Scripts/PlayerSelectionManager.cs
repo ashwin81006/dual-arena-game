@@ -4,6 +4,7 @@ using UnityEngine.Networking;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine.SceneManagement;
+using TMPro;
 
 public class PlayerSelectionManager : MonoBehaviour
 {
@@ -14,10 +15,16 @@ public class PlayerSelectionManager : MonoBehaviour
 
     public List<string> selectedPlayers = new List<string>();
     public PasswordManager passwordManager;
-    public int totalPlayers;
+    public int totalPlayers = 4;
     private int lockedPlayers = 0;
 
     public Button nextButton;
+    public TextMeshProUGUI titleText;
+    public APIManager api;
+
+    private Coroutine lobbyPollRoutine;
+    private List<PlayerRow> spawnedRows = new List<PlayerRow>();
+
     [System.Serializable]
     public class MatchSend
     {
@@ -32,151 +39,172 @@ public class PlayerSelectionManager : MonoBehaviour
     {
         public List<MatchSend> matches;
     }
+
     void Start()
     {
-
-
-        int count = GameData.tournamentPlayerCount;
-        if (count == 0) count = 4;
-
-        totalPlayers = count;
-
-        GeneratePlayerRows(count);
-
-        StartCoroutine(LoadUsers()); 
-
-        nextButton.interactable = false;
-    }
-
-    IEnumerator LoadUsers()
-    {
-        yield return StartCoroutine(passwordManager.api.GetUsers());
-
-        Debug.Log("Users loaded: " + passwordManager.api.fetchedUsers.Count);
-
-        PopulateDropdowns(passwordManager.api.fetchedUsers);
-    }
-    void PopulateDropdowns(List<string> users)
-    {
-        foreach (Transform col in new[] { leftColumn, rightColumn })
+        if (api == null)
         {
-            foreach (Transform row in col)
+            api = FindFirstObjectByType<APIManager>();
+            if (api == null)
             {
-                PlayerRow r = row.GetComponentInChildren<PlayerRow>();
-                r.dropdown.ClearOptions();
-                r.dropdown.AddOptions(users);
+                GameObject apiObj = new GameObject("APIManager");
+                api = apiObj.AddComponent<APIManager>();
+            }
+        }
+
+        totalPlayers = GameData.tournamentPlayerCount > 0 ? GameData.tournamentPlayerCount : 4;
+
+        if (titleText == null)
+        {
+            Transform tObj = transform.Find("TitleText");
+            if (tObj != null) titleText = tObj.GetComponent<TextMeshProUGUI>();
+        }
+
+        if (titleText != null)
+        {
+            titleText.text = "TOURNAMENT LOBBY (ID: " + GameData.currentTournamentID + ")\n<size=60%>" + GameData.tournamentName + "</size>";
+        }
+
+        CreateSlots(totalPlayers);
+
+        if (nextButton != null)
+        {
+            TextMeshProUGUI btnText = nextButton.GetComponentInChildren<TextMeshProUGUI>();
+            if (btnText != null)
+            {
+                btnText.text = GameData.isTournamentHost ? "Start Tournament" : "Waiting for Host...";
+            }
+            nextButton.interactable = false;
+        }
+
+        lobbyPollRoutine = StartCoroutine(PollLobbyRoutine());
+    }
+
+    void OnDestroy()
+    {
+        if (lobbyPollRoutine != null)
+        {
+            StopCoroutine(lobbyPollRoutine);
+        }
+    }
+
+    void CreateSlots(int count)
+    {
+        spawnedRows.Clear();
+        foreach (Transform child in leftColumn) Destroy(child.gameObject);
+        foreach (Transform child in rightColumn) Destroy(child.gameObject);
+
+        int half = Mathf.CeilToInt(count / 2f);
+
+        for (int i = 0; i < count; i++)
+        {
+            Transform parent = (i < half) ? leftColumn : rightColumn;
+            GameObject rowObj = Instantiate(playerRowPrefab, parent);
+            PlayerRow row = rowObj.GetComponentInChildren<PlayerRow>();
+            row.SetOnlinePlayer(i + 1, "", false);
+            row.manager = this;
+            spawnedRows.Add(row);
+        }
+    }
+
+    IEnumerator PollLobbyRoutine()
+    {
+        while (true)
+        {
+            yield return new WaitForSeconds(1f);
+
+            if (GameData.currentTournamentID <= 0)
+                continue;
+
+            yield return StartCoroutine(api.GetOnlineTournamentStatus(GameData.currentTournamentID, (res) =>
+            {
+                if (res != null && res.success)
+                {
+                    UpdateLobbyUI(res);
+
+                    // If tournament has started, go to TournamentMatchScene
+                    if (res.status == "in_progress")
+                    {
+                        Debug.Log("🚀 Tournament started! Moving to bracket scene...");
+                        SceneManager.LoadScene("TournamentMatchScene");
+                    }
+                }
+            }));
+        }
+    }
+
+    void UpdateLobbyUI(OnlineTournamentStatusResponse res)
+    {
+        if (res.players == null) return;
+
+        selectedPlayers.Clear();
+        for (int i = 0; i < spawnedRows.Count; i++)
+        {
+            if (i < res.players.Length)
+            {
+                string p = res.players[i];
+                selectedPlayers.Add(p);
+                bool isHost = (p == res.host);
+                spawnedRows[i].SetOnlinePlayer(i + 1, p, isHost);
+            }
+            else
+            {
+                spawnedRows[i].SetOnlinePlayer(i + 1, "", false);
+            }
+        }
+
+        // Host can start when at least 2 players have joined (or when full)
+        if (nextButton != null)
+        {
+            if (GameData.isTournamentHost)
+            {
+                nextButton.interactable = (res.players.Length >= 2);
+                TextMeshProUGUI btnText = nextButton.GetComponentInChildren<TextMeshProUGUI>();
+                if (btnText != null)
+                {
+                    btnText.text = "Start Tournament (" + res.players.Length + "/" + res.totalPlayers + ")";
+                }
+            }
+            else
+            {
+                nextButton.interactable = false;
+                TextMeshProUGUI btnText = nextButton.GetComponentInChildren<TextMeshProUGUI>();
+                if (btnText != null)
+                {
+                    btnText.text = "Waiting for Host (" + res.players.Length + "/" + res.totalPlayers + ")";
+                }
             }
         }
     }
+
     public void OnNextPressed()
     {
-        GameData.tournamentPlayers = new List<string>(selectedPlayers);
-
-        StartCoroutine(StartTournamentFlow()); 
-    }
-
-    IEnumerator StartTournamentFlow()
-    {
-        int playerCount = GameData.tournamentPlayers.Count;
-
-        if (playerCount == 16)
-            GameData.currentRound = 4;
-        else if (playerCount == 8)
-            GameData.currentRound = 3;
-        else if (playerCount == 4)
-            GameData.currentRound = 2;
-        else if (playerCount == 2)
-            GameData.currentRound = 1; 
-
-        
-        yield return StartCoroutine(
-            passwordManager.api.CreateTournament(
-                GameData.tournamentName,   
-                GameData.tournamentPlayerCount
-            )
-        );
-
-        GameData.currentTournamentID = passwordManager.api.createdTournamentID;
-
-        Debug.Log("🎯 Tournament ID: " + GameData.currentTournamentID);
-
-        
-        GenerateBracket();
-
-        GameData.tournamentMatchIndex = 0;
-
-        yield return StartCoroutine(SendTournamentMatches());
-
-        SceneManager.LoadScene("TournamentMatchScene");
-    }
-    IEnumerator SendTournamentMatches()
-    {
-        List<MatchSend> matchList = new List<MatchSend>();
-
-        for (int i = 0; i < GameData.tournamentMatches.Count; i++)
+        // Host clicked Start Tournament!
+        if (GameData.isTournamentHost)
         {
-            var m = GameData.tournamentMatches[i];
-
-            MatchSend data = new MatchSend();
-            data.player1 = m.player1;
-            data.player2 = m.player2;
-            data.roundNumber = GameData.currentRound;
-            data.matchOrder = i;
-
-            matchList.Add(data);
+            StartCoroutine(StartTournamentRoutine());
         }
+    }
 
-        MatchWrapper wrapper = new MatchWrapper();
-        wrapper.matches = matchList;
+    IEnumerator StartTournamentRoutine()
+    {
+        if (nextButton != null) nextButton.interactable = false;
 
-        string json = JsonUtility.ToJson(wrapper);
-
-        WWWForm form = new WWWForm();
-        form.AddField("tournamentId", GameData.currentTournamentID);
-        form.AddField("matches", json);
-
-        UnityWebRequest www = UnityWebRequest.Post(
-            "http://localhost:3000/tournament/createMatches", form);
-
-        yield return www.SendWebRequest();
-
-        if (www.result == UnityWebRequest.Result.Success)
+        bool started = false;
+        yield return StartCoroutine(api.StartOnlineTournament(GameData.currentTournamentID, GameData.currentUser, (success) =>
         {
-            Debug.Log("✅ Matches saved to DB");
+            started = success;
+        }));
+
+        if (started)
+        {
+            Debug.Log("✅ Tournament started by host!");
+            SceneManager.LoadScene("TournamentMatchScene");
         }
         else
         {
-            Debug.LogError("❌ Failed to save matches: " + www.error);
-        }
-    }
-    void GenerateBracket()
-    {
-        GameData.tournamentMatches.Clear();
-
-        List<string> players = new List<string>(selectedPlayers);
-
-        
-        for (int i = 0; i < players.Count; i++)
-        {
-            string temp = players[i];
-            int rand = Random.Range(i, players.Count);
-            players[i] = players[rand];
-            players[rand] = temp;
-        }
-
-        
-        for (int i = 0; i < players.Count; i += 2)
-        {
-            MatchData match = new MatchData();
-            match.player1 = players[i];
-            match.player2 = players[i + 1];
-
-            GameData.tournamentMatches.Add(match);
-        }
-
-        foreach (var m in GameData.tournamentMatches)
-        {
-            Debug.Log(m.player1 + " vs " + m.player2);
+            Debug.LogError("❌ Failed to start tournament");
+            if (nextButton != null) nextButton.interactable = true;
         }
     }
 
@@ -190,58 +218,30 @@ public class PlayerSelectionManager : MonoBehaviour
 
     public void OpenRegister()
     {
-        registerPanel.SetActive(true);
+        if (registerPanel != null) registerPanel.SetActive(true);
     }
-    IEnumerator RefreshDelay()
-    {
-        yield return new WaitForSeconds(0.5f);
-        StartCoroutine(LoadUsers());
-    }
+
     public void CloseRegister()
     {
-        registerPanel.SetActive(false);
+        if (registerPanel != null) registerPanel.SetActive(false);
     }
+
     public void RefreshUsers()
     {
-        StartCoroutine(LoadUsers());
+        // Handled by poller
     }
+
     public void GoBack()
     {
-        SceneManager.LoadScene("TournamentScene"); 
+        SceneManager.LoadScene("TournamentScene");
     }
+
     public void OnPlayerLocked()
     {
         lockedPlayers++;
-
-        if (lockedPlayers >= totalPlayers)
+        if (lockedPlayers >= totalPlayers && nextButton != null)
         {
-            nextButton.interactable = true; 
-        }
-    }
-
-    void GeneratePlayerRows(int count)
-    {
-        
-        foreach (Transform child in leftColumn) Destroy(child.gameObject);
-        foreach (Transform child in rightColumn) Destroy(child.gameObject);
-
-        int half = count / 2;
-
-        for (int i = 0; i < count; i++)
-        {
-            Transform parent = (i < half) ? leftColumn : rightColumn;
-
-            GameObject rowObj = Instantiate(playerRowPrefab, parent);
-
-            PlayerRow row = rowObj.GetComponentInChildren<PlayerRow>();
-            row.SetPlayerNumber(i + 1);
-
-            
-            row.passwordManager = passwordManager;
-            row.dropdown.ClearOptions();
-            row.manager = this;
-            row.dropdown.ClearOptions(); 
-
+            nextButton.interactable = true;
         }
     }
 }

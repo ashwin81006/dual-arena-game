@@ -12,35 +12,54 @@ public class PlayerRow : MonoBehaviour
     bool isLocked = false;
 
     public PlayerSelectionManager manager;
+    public PasswordManager passwordManager;
+
     public string GetSelectedUsername()
     {
-        return dropdown.options[dropdown.value].text;
+        if (dropdown != null && dropdown.options.Count > dropdown.value)
+            return dropdown.options[dropdown.value].text;
+        return selectedUsername;
     }
+
     public void SetPlayerNumber(int index)
     {
         playerIndex = index;
-        playerLabel.text = "Player " + index;
+        if (playerLabel != null) playerLabel.text = "Player " + index;
     }
 
-    public PasswordManager passwordManager;
+    public void SetOnlinePlayer(int index, string username, bool isHost)
+    {
+        playerIndex = index;
+        selectedUsername = username;
+        isLocked = !string.IsNullOrEmpty(username);
+
+        if (playerLabel != null)
+        {
+            if (string.IsNullOrEmpty(username))
+            {
+                playerLabel.text = "Player " + index + ": <color=grey>Waiting...</color>";
+            }
+            else
+            {
+                string tag = isHost ? " <color=yellow>[Host]</color>" : " <color=green>[Ready]</color>";
+                playerLabel.text = "Player " + index + ": <b>" + username + "</b>" + tag;
+            }
+        }
+
+        if (dropdown != null) dropdown.gameObject.SetActive(false);
+        if (loginButton != null) loginButton.gameObject.SetActive(false);
+    }
 
     public void OnLoginClicked()
     {
         if (isLocked) return;
-        Debug.Log("LOGIN CLICKED"); 
-
-
-
-        passwordManager.Open(this);
+        if (passwordManager != null) passwordManager.Open(this);
     }
-
-
 
     public void LockPlayer()
     {
-        string username = dropdown.options[dropdown.value].text;
-
-        if (manager.selectedPlayers.Contains(username))
+        string username = GetSelectedUsername();
+        if (manager != null && manager.selectedPlayers.Contains(username))
         {
             Debug.Log("Player already selected!");
             return;
@@ -49,10 +68,13 @@ public class PlayerRow : MonoBehaviour
         isLocked = true;
         selectedUsername = username;
 
-        dropdown.interactable = false;
-        loginButton.interactable = false;
+        if (dropdown != null) dropdown.interactable = false;
+        if (loginButton != null) loginButton.interactable = false;
 
-        manager.AddPlayer(username);
-        manager.OnPlayerLocked();
+        if (manager != null)
+        {
+            manager.AddPlayer(username);
+            manager.OnPlayerLocked();
+        }
     }
 }

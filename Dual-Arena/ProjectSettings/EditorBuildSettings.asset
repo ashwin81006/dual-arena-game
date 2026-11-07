@@ -6,8 +6,14 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
+    path: Assets/Scenes/LoginScreen.unity
+    guid: 0711a472d1b3447408d063daf7729b2b
+  - enabled: 1
     path: Assets/Scenes/MainMenu.unity
     guid: 752d0750b287fb7438859d21df42d63e
+  - enabled: 1
+    path: Assets/Scenes/1v1Room.unity
+    guid: af759b58762ed6f468a5f8dcf11a6c3c
   - enabled: 1
     path: Assets/Scenes/DualScene.unity
     guid: 31d74f21a5d7c534292456dc0a593c18
@@ -18,17 +24,11 @@ EditorBuildSettings:
     path: Assets/Scenes/TournamentScene.unity
     guid: 2dd19eaf516d9a14ebffe7e7d7ac508b
   - enabled: 1
-    path: Assets/Scenes/LoginScreen.unity
-    guid: 0711a472d1b3447408d063daf7729b2b
-  - enabled: 1
     path: Assets/Scenes/MapSelection.unity
     guid: 0ed44bcb262e1b941af0aeefeb7d6c36
   - enabled: 1
     path: Assets/Scenes/TournamentSelect.unity
     guid: 5b7b422977dc83847bf8af28459827fb
-  - enabled: 1
-    path: Assets/Scenes/LoadTournamentScene.unity
-    guid: ecf110cca5096e3459f0c8324396ed4c
   - enabled: 1
     path: Assets/Scenes/PlayerSelectionScene.unity
     guid: 44def2fa1238b834ca4e5fceb2881b0f

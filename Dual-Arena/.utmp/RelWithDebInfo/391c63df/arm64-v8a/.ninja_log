@@ -1,0 +1,12 @@
+# ninja log v5
+196	828	8157651349792059	FramePacing/CMakeFiles/swappywrapper.dir/UnitySwappyWrapper.cpp.o	d28f6cd59ebd3405
+833	1587	8157651357277945	E:/dual-arena-game/Dual-Arena/Library/Bee/Android/Prj/IL2CPP/Gradle/unityLibrary/build/intermediates/cxx/RelWithDebInfo/391c63df/obj/arm64-v8a/libswappywrapper.so	59379d9259a27e11
+67	3255	8157651374066761	GameActivity/CMakeFiles/game.dir/UGAEntry.cpp.o	84c660e13ac3834f
+115	3292	8157651374081972	GameActivity/CMakeFiles/game.dir/UGAInputKeyEvent.cpp.o	42b3bef4f856ef1a
+45	3310	8157651374625753	GameActivity/CMakeFiles/game.dir/UGAConfiguration.cpp.o	11e357f8c177fbaf
+140	3329	8157651374801344	GameActivity/CMakeFiles/game.dir/UGAInputMotionEvent.cpp.o	242e2be799352539
+3	3449	8157651375942171	GameActivity/CMakeFiles/game.dir/UGADebug.cpp.o	421106aeaee4ac98
+167	3606	8157651377617701	GameActivity/CMakeFiles/game.dir/UGASoftKeyboard.cpp.o	dff31ced0066b619
+92	3799	8157651379547786	GameActivity/CMakeFiles/game.dir/UGAInput.cpp.o	6002387ca9d9334e
+24	3999	8157651381426674	GameActivity/CMakeFiles/game.dir/UGAApplication.cpp.o	a1df2b1fc2fa1ee1
+4000	4518	8157651386746925	E:/dual-arena-game/Dual-Arena/Library/Bee/Android/Prj/IL2CPP/Gradle/unityLibrary/build/intermediates/cxx/RelWithDebInfo/391c63df/obj/arm64-v8a/libgame.so	998a5ffa58fa7a42

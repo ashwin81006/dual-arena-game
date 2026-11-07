@@ -251,10 +251,9 @@ INSERT INTO Rules VALUES
 '1v1',
 'Rules (1v1 Battle)',
 'GAME FLOW:
-- Two players fight each other
-- Each player selects 3 moves in advance
-- Hide your screen from opponent
-- Moves play automatically
+- Two players fight online from different devices
+- Each player selects 3 moves on their own device
+- Moves execute automatically once both players submit
 - Reduce opponent HP to 0 to win
 
 MOVES:
@@ -282,14 +281,14 @@ INSERT INTO Rules VALUES
 'Rules (Tournament)',
 'TOURNAMENT STRUCTURE
 
-- Players compete in knockout
+- Players compete in knockout across devices
 - 4, 8 or 16 players
-- Each match is 1v1
+- Each match is 1v1 online
 - Lose = eliminated
 
 MATCH FLOW
-- Each player selects 3 moves
-- Moves executed automatically
+- Each player selects 3 moves on their screen
+- Moves executed automatically once locked in
 - Damage applied each round',
 'MOVE INTERACTIONS
 
