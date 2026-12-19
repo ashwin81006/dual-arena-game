@@ -13,7 +13,6 @@ app.use(express.urlencoded({ extended: true }));
 app.use("/auth", require("./routes/auth"));
 app.use("/match", require("./routes/match"));
 app.use("/stats", require("./routes/stats"));
-app.use("/tournament", require("./routes/tournament"));
 app.use("/rules", require("./routes/rules"));
 app.use("/online", require("./routes/online"));
 

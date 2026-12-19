@@ -166,7 +166,6 @@ public class Room1v1Manager : MonoBehaviour
     public void OnCreateRoomClicked()
     {
         GameData.isHost = true;
-        GameData.isTournamentMode = false;
         GameData.player1Name = GameData.currentUser;
         GameData.player2Name = "Waiting for Opponent...";
 
@@ -237,7 +236,6 @@ public class Room1v1Manager : MonoBehaviour
         {
             GameData.currentRoomCode = code;
             GameData.isHost = false;
-            GameData.isTournamentMode = false;
             GameData.myUsername = GameData.currentUser;
             GameData.player2Name = GameData.currentUser;
 

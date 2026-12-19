@@ -221,43 +221,10 @@ public class RoundManager : MonoBehaviour
                 GameData.player2Name + ": " + player2HP;
         }
 
-        GameData.lastWinner = winnerName;
-        GameData.winnerProcessed = false;
-
-        if (GameData.isTournamentMode)
-        {
-            // Report to online tournament manager
-            StartCoroutine(api.ReportOnlineTournamentMatch(
-                GameData.currentTournamentID,
-                GameData.tournamentMatchIndex,
-                winnerName,
-                GameData.currentRound,
-                null
-            ));
-
-            StartCoroutine(api.SaveTournamentMatch(
-                GameData.currentTournamentID,
-                GameData.tournamentMatchIndex,
-                winnerName
-            ));
-
-            if (playAgainButton != null) playAgainButton.SetActive(false);
-            if (mainMenuButton != null) mainMenuButton.SetActive(true);
-            if (nextMatchButton != null) nextMatchButton.SetActive(true);
-            if (MapSelectButton != null) MapSelectButton.SetActive(false);
-        }
-        else
-        {
-            if (playAgainButton != null) playAgainButton.SetActive(true);
-            if (mainMenuButton != null) mainMenuButton.SetActive(true);
-            if (MapSelectButton != null) MapSelectButton.SetActive(true);
-            if (nextMatchButton != null) nextMatchButton.SetActive(false);
-        }
-    }
-
-    public void GoToNextMatch()
-    {
-        SceneManager.LoadScene("TournamentMatchScene");
+        if (playAgainButton != null) playAgainButton.SetActive(true);
+        if (mainMenuButton != null) mainMenuButton.SetActive(true);
+        if (MapSelectButton != null) MapSelectButton.SetActive(true);
+        if (nextMatchButton != null) nextMatchButton.SetActive(false);
     }
 
     IEnumerator SimulateRounds()

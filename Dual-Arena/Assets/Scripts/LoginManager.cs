@@ -77,14 +77,23 @@ public class LoginManager : MonoBehaviour
         Transform titleObj = canvas?.Find("TitleText");
         TextMeshProUGUI titleText = titleObj?.GetComponent<TextMeshProUGUI>();
 
-        if (titleText != null) titleText.text = "DUEL ARENA\n<size=50%>LOGIN / REGISTER</size>";
+        if (titleText != null)
+        {
+            titleText.text = "<b>DUEL ARENA</b>\n<size=50%>LOGIN / REGISTER</size>";
+            titleText.fontStyle = FontStyles.Bold;
+            titleText.alignment = TextAlignmentOptions.Center;
+        }
 
         // Show Login Panel and center it
         if (playerPanel1Obj != null)
         {
             playerPanel1Obj.SetActive(true);
             RectTransform rt = playerPanel1Obj.GetComponent<RectTransform>();
-            if (rt != null) rt.anchoredPosition = new Vector2(0f, rt.anchoredPosition.y);
+            if (rt != null)
+            {
+                rt.localScale = Vector3.one;
+                rt.anchoredPosition = new Vector2(0f, 50f);
+            }
         }
 
         // Hide legacy Player 2 and Start buttons (LoginScreen is exclusively for initial login)
@@ -95,7 +104,12 @@ public class LoginManager : MonoBehaviour
         if (p1Title != null)
         {
             TextMeshProUGUI t = p1Title.GetComponent<TextMeshProUGUI>();
-            if (t != null) t.text = "PLAYER LOGIN";
+            if (t != null)
+            {
+                t.text = "<b>PLAYER LOGIN</b>";
+                t.fontStyle = FontStyles.Bold;
+                t.alignment = TextAlignmentOptions.Center;
+            }
         }
 
         Transform p2Title = playerPanel2Obj != null ? playerPanel2Obj.transform.Find("Player2_text") : canvas?.Find("Player2_text");
@@ -105,12 +119,19 @@ public class LoginManager : MonoBehaviour
         {
             p1Status.text = "Enter Username and Password";
             p1Status.color = Color.white;
+            p1Status.fontStyle = FontStyles.Bold;
+            p1Status.alignment = TextAlignmentOptions.Center;
         }
 
         if (backBtnObj != null)
         {
             TextMeshProUGUI bTxt = backBtnObj.GetComponentInChildren<TextMeshProUGUI>();
-            if (bTxt != null) bTxt.text = "Exit";
+            if (bTxt != null)
+            {
+                bTxt.text = "<b>Exit</b>";
+                bTxt.fontStyle = FontStyles.Bold;
+                bTxt.alignment = TextAlignmentOptions.Center;
+            }
         }
     }
 
@@ -196,6 +217,7 @@ public class LoginManager : MonoBehaviour
             GameData.currentUser = username;
             GameData.myUsername = username;
             GameData.player1Name = username;
+            // Token is stored by APIManager.Login into GameData.currentUserToken automatically
 
             PlayerPrefs.SetString("LastUsername", username);
             PlayerPrefs.Save();

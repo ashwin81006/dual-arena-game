@@ -42,20 +42,6 @@ router.get("/mostPlayedMap", (req, res) => {
 });
 
 
-// 🏆 TOURNAMENT STATS
-router.get("/tournamentStats", (req, res) => {
-    db.query("CALL GetTournamentStats()", (err, result) => {
-        if (err) {
-            console.log("❌ PROC ERROR:", err);
-            return res.status(500).send([]);
-        }
-
-        console.log("PROC RESULT:", result); // 👈 DEBUG
-
-        res.json(result[0]); // ✅ MUST BE result[0]
-    });
-});
-
 // 👤 INDIVIDUAL PLAYER STATS
 router.get("/playerStats/:username", (req, res) => {
     const username = req.params.username;

@@ -34,26 +34,10 @@ public static class GameData
     public static string currentUser = "";
     public static string myUsername = "";
     public static string currentRoomCode = "";
+    public static string currentUserToken = ""; // JWT token stored after login
     public static bool isHost = false;
     public static bool isOnlineMatch = true;
     public static bool is1v1LobbyMode = false;
-
-    // Tournament Data
-    public static int tournamentPlayerCount = 4;
-    public static string lastWinner = "";
-    public static bool isTournamentMode = false;
-    public static List<string> tournamentPlayers = new List<string>();
-    public static List<MatchData> tournamentMatches = new List<MatchData>();
-    public static bool winnerProcessed = false;
-    public static int tournamentMatchIndex = 0;
-    public static string tournamentWinner = "";
-    public static string tournamentName = "";
-    public static bool tournamentFinished = false;
-    public static int currentTournamentID = 0;
-    public static int currentRound = 1;
-    public static bool nextRoundGenerated = false;
-    public static bool isTournamentHost = false;
-    public static bool isTournamentJoinMode = false;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
     static void EnforceLandscapeOrientation()

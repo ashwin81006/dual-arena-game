@@ -55,43 +55,6 @@ public class SubmitMovesResponse
     public string message;
 }
 
-[System.Serializable]
-public class OnlineTournamentMatchInfo
-{
-    public string player1;
-    public string player2;
-    public string winner;
-    public int roundNumber;
-    public int matchOrder;
-    public string roomCode;
-}
-
-[System.Serializable]
-public class OnlineTournamentStatusResponse
-{
-    public bool success;
-    public int tournamentId;
-    public string name;
-    public int totalPlayers;
-    public string host;
-    public string[] players;
-    public string status;
-    public int currentRound;
-    public int currentMatchIndex;
-    public OnlineTournamentMatchInfo[] matches;
-    public OnlineTournamentMatchInfo currentMatch;
-    public string winner;
-    public string message;
-}
-
-[System.Serializable]
-public class CreateTournamentResponse
-{
-    public bool success;
-    public int tournamentId;
-    public string message;
-}
-
 public class APIManager : MonoBehaviour
 {
     public string baseURL => GameData.serverURL;
@@ -105,42 +68,8 @@ public class APIManager : MonoBehaviour
     public string matchHistoryJSON;
     public string mostPlayedMapJSON;
     public string winRateJSON;
-    public int createdTournamentID;
     public string rulesJSON;
-    public string tournamentStatsJSON;
 
-    [System.Serializable]
-    public class Tournament
-    {
-        public int TournamentID;
-        public string TournamentName;
-    }
-
-    [System.Serializable]
-    public class TournamentListWrapper
-    {
-        public List<Tournament> tournaments;
-    }
-
-    public List<Tournament> fetchedTournaments = new List<Tournament>();
-
-    [System.Serializable]
-    public class TournamentMatch
-    {
-        public string Player1;
-        public string Player2;
-        public string Winner;
-        public int RoundNumber;
-        public int MatchOrder;
-    }
-
-    [System.Serializable]
-    public class MatchListWrapper
-    {
-        public List<TournamentMatch> matches;
-    }
-
-    public List<TournamentMatch> fetchedMatches = new List<TournamentMatch>();
     public List<string> fetchedUsers = new List<string>();
 
     [System.Serializable]
@@ -167,6 +96,7 @@ public class APIManager : MonoBehaviour
         req.uploadHandler = new UploadHandlerRaw(bodyRaw);
         req.downloadHandler = new DownloadHandlerBuffer();
         req.SetRequestHeader("Content-Type", "application/json");
+        AddAuthHeader(req);
 
         yield return req.SendWebRequest();
 
@@ -190,6 +120,7 @@ public class APIManager : MonoBehaviour
         req.uploadHandler = new UploadHandlerRaw(bodyRaw);
         req.downloadHandler = new DownloadHandlerBuffer();
         req.SetRequestHeader("Content-Type", "application/json");
+        AddAuthHeader(req);
 
         yield return req.SendWebRequest();
 
@@ -214,6 +145,7 @@ public class APIManager : MonoBehaviour
         req.uploadHandler = new UploadHandlerRaw(bodyRaw);
         req.downloadHandler = new DownloadHandlerBuffer();
         req.SetRequestHeader("Content-Type", "application/json");
+        AddAuthHeader(req);
         yield return req.SendWebRequest();
     }
 
@@ -225,6 +157,7 @@ public class APIManager : MonoBehaviour
             url += "?user=" + UnityWebRequest.EscapeURL(GameData.currentUser);
         }
         UnityWebRequest req = UnityWebRequest.Get(url);
+        AddAuthHeader(req);
         yield return req.SendWebRequest();
 
         if (req.result == UnityWebRequest.Result.Success)
@@ -248,6 +181,7 @@ public class APIManager : MonoBehaviour
         req.uploadHandler = new UploadHandlerRaw(bodyRaw);
         req.downloadHandler = new DownloadHandlerBuffer();
         req.SetRequestHeader("Content-Type", "application/json");
+        AddAuthHeader(req);
 
         yield return req.SendWebRequest();
 
@@ -271,6 +205,7 @@ public class APIManager : MonoBehaviour
         req.uploadHandler = new UploadHandlerRaw(bodyRaw);
         req.downloadHandler = new DownloadHandlerBuffer();
         req.SetRequestHeader("Content-Type", "application/json");
+        AddAuthHeader(req);
 
         yield return req.SendWebRequest();
         callback?.Invoke(req.result == UnityWebRequest.Result.Success);
@@ -284,100 +219,7 @@ public class APIManager : MonoBehaviour
         req.uploadHandler = new UploadHandlerRaw(bodyRaw);
         req.downloadHandler = new DownloadHandlerBuffer();
         req.SetRequestHeader("Content-Type", "application/json");
-
-        yield return req.SendWebRequest();
-        callback?.Invoke(req.result == UnityWebRequest.Result.Success);
-    }
-
-    // =================================================================
-    // ONLINE TOURNAMENT API
-    // =================================================================
-
-    public IEnumerator CreateOnlineTournament(string name, int totalPlayers, string host, System.Action<bool, int> callback)
-    {
-        string jsonBody = "{\"name\":\"" + name + "\",\"totalPlayers\":" + totalPlayers + ",\"host\":\"" + host + "\"}";
-        UnityWebRequest req = new UnityWebRequest(baseURL + "/online/tournament/create", "POST");
-        byte[] bodyRaw = Encoding.UTF8.GetBytes(jsonBody);
-        req.uploadHandler = new UploadHandlerRaw(bodyRaw);
-        req.downloadHandler = new DownloadHandlerBuffer();
-        req.SetRequestHeader("Content-Type", "application/json");
-
-        yield return req.SendWebRequest();
-
-        if (req.result == UnityWebRequest.Result.Success)
-        {
-            CreateTournamentResponse res = JsonUtility.FromJson<CreateTournamentResponse>(req.downloadHandler.text);
-            createdTournamentID = res.tournamentId;
-            callback?.Invoke(res.success, res.tournamentId);
-        }
-        else
-        {
-            Debug.LogError("❌ CreateOnlineTournament failed: " + req.error);
-            callback?.Invoke(false, 0);
-        }
-    }
-
-    public IEnumerator JoinOnlineTournament(int tournamentId, string username, System.Action<bool, string> callback)
-    {
-        string jsonBody = "{\"tournamentId\":" + tournamentId + ",\"username\":\"" + username + "\"}";
-        UnityWebRequest req = new UnityWebRequest(baseURL + "/online/tournament/join", "POST");
-        byte[] bodyRaw = Encoding.UTF8.GetBytes(jsonBody);
-        req.uploadHandler = new UploadHandlerRaw(bodyRaw);
-        req.downloadHandler = new DownloadHandlerBuffer();
-        req.SetRequestHeader("Content-Type", "application/json");
-
-        yield return req.SendWebRequest();
-
-        if (req.result == UnityWebRequest.Result.Success)
-        {
-            string text = req.downloadHandler.text;
-            bool success = text.Contains("\"success\":true");
-            callback?.Invoke(success, text);
-        }
-        else
-        {
-            Debug.LogError("❌ JoinOnlineTournament failed: " + req.error);
-            callback?.Invoke(false, req.error);
-        }
-    }
-
-    public IEnumerator GetOnlineTournamentStatus(int tournamentId, System.Action<OnlineTournamentStatusResponse> callback)
-    {
-        UnityWebRequest req = UnityWebRequest.Get(baseURL + "/online/tournament/status/" + tournamentId);
-        yield return req.SendWebRequest();
-
-        if (req.result == UnityWebRequest.Result.Success)
-        {
-            OnlineTournamentStatusResponse res = JsonUtility.FromJson<OnlineTournamentStatusResponse>(req.downloadHandler.text);
-            callback?.Invoke(res);
-        }
-        else
-        {
-            callback?.Invoke(null);
-        }
-    }
-
-    public IEnumerator StartOnlineTournament(int tournamentId, string username, System.Action<bool> callback)
-    {
-        string jsonBody = "{\"tournamentId\":" + tournamentId + ",\"username\":\"" + username + "\"}";
-        UnityWebRequest req = new UnityWebRequest(baseURL + "/online/tournament/start", "POST");
-        byte[] bodyRaw = Encoding.UTF8.GetBytes(jsonBody);
-        req.uploadHandler = new UploadHandlerRaw(bodyRaw);
-        req.downloadHandler = new DownloadHandlerBuffer();
-        req.SetRequestHeader("Content-Type", "application/json");
-
-        yield return req.SendWebRequest();
-        callback?.Invoke(req.result == UnityWebRequest.Result.Success);
-    }
-
-    public IEnumerator ReportOnlineTournamentMatch(int tournamentId, int matchIndex, string winner, int roundNumber, System.Action<bool> callback)
-    {
-        string jsonBody = "{\"tournamentId\":" + tournamentId + ",\"matchIndex\":" + matchIndex + ",\"winner\":\"" + winner + "\",\"roundNumber\":" + roundNumber + "}";
-        UnityWebRequest req = new UnityWebRequest(baseURL + "/online/tournament/reportMatch", "POST");
-        byte[] bodyRaw = Encoding.UTF8.GetBytes(jsonBody);
-        req.uploadHandler = new UploadHandlerRaw(bodyRaw);
-        req.downloadHandler = new DownloadHandlerBuffer();
-        req.SetRequestHeader("Content-Type", "application/json");
+        AddAuthHeader(req);
 
         yield return req.SendWebRequest();
         callback?.Invoke(req.result == UnityWebRequest.Result.Success);
@@ -399,94 +241,6 @@ public class APIManager : MonoBehaviour
         else
         {
             Debug.LogError("Failed to fetch rules");
-        }
-    }
-
-    public IEnumerator GetTournamentMatches(int tournamentId)
-    {
-        UnityWebRequest www = UnityWebRequest.Get(baseURL + "/tournament/getMatches/" + tournamentId);
-        yield return www.SendWebRequest();
-
-        if (www.result == UnityWebRequest.Result.Success)
-        {
-            string json = www.downloadHandler.text;
-            MatchListWrapper wrapper = JsonUtility.FromJson<MatchListWrapper>("{\"matches\":" + json + "}");
-            fetchedMatches = wrapper.matches;
-        }
-        else
-        {
-            Debug.LogError("❌ Failed to fetch matches: " + www.error);
-        }
-    }
-
-    public IEnumerator GetTournamentStats()
-    {
-        UnityWebRequest www = UnityWebRequest.Get(baseURL + "/stats/tournamentStats");
-        yield return www.SendWebRequest();
-
-        if (www.result == UnityWebRequest.Result.Success)
-        {
-            tournamentStatsJSON = www.downloadHandler.text;
-        }
-        else
-        {
-            Debug.LogError("❌ Failed to get tournament stats: " + www.error);
-            tournamentStatsJSON = "[]";
-        }
-    }
-
-    public IEnumerator GetTournaments()
-    {
-        UnityWebRequest www = UnityWebRequest.Get(baseURL + "/tournament/getTournaments");
-        yield return www.SendWebRequest();
-
-        if (www.result == UnityWebRequest.Result.Success)
-        {
-            string json = www.downloadHandler.text;
-            TournamentListWrapper wrapper = JsonUtility.FromJson<TournamentListWrapper>("{\"tournaments\":" + json + "}");
-            fetchedTournaments = wrapper.tournaments;
-        }
-        else
-        {
-            Debug.LogError("❌ Error fetching tournaments: " + www.error);
-        }
-    }
-
-    public IEnumerator CreateTournament(string name, int playerCount)
-    {
-        WWWForm form = new WWWForm();
-        form.AddField("name", name);
-        form.AddField("playerCount", playerCount);
-
-        UnityWebRequest www = UnityWebRequest.Post(baseURL + "/tournament/createTournament", form);
-        yield return www.SendWebRequest();
-
-        if (www.result == UnityWebRequest.Result.Success)
-        {
-            string json = www.downloadHandler.text;
-            createdTournamentID = int.Parse(json.Split(':')[2].Replace("}", "").Trim());
-        }
-        else
-        {
-            Debug.LogError("❌ CreateTournament failed: " + www.error);
-        }
-    }
-
-    public IEnumerator SaveTournamentMatch(int tournamentId, int matchIndex, string winner)
-    {
-        WWWForm form = new WWWForm();
-        form.AddField("tournamentId", tournamentId);
-        form.AddField("matchIndex", matchIndex);
-        form.AddField("winner", winner);
-        form.AddField("roundNumber", GameData.currentRound);
-
-        using (UnityWebRequest www = UnityWebRequest.Post(baseURL + "/tournament/saveMatch", form))
-        {
-            yield return www.SendWebRequest();
-            if (www.result != UnityWebRequest.Result.Success)
-            {
-                Debug.LogError("❌ SaveTournamentMatch failed: " + www.error);
-            }
         }
     }
 
@@ -541,21 +295,48 @@ public class APIManager : MonoBehaviour
 
     public IEnumerator Login(string username, string password)
     {
-        WWWForm form = new WWWForm();
-        form.AddField("username", username);
-        form.AddField("password", password);
+        string jsonBody = "{\"username\":\"" + username + "\",\"password\":\"" + password + "\"}";
+        UnityWebRequest www = new UnityWebRequest(baseURL + "/auth/login", "POST");
+        byte[] bodyRaw = Encoding.UTF8.GetBytes(jsonBody);
+        www.uploadHandler = new UploadHandlerRaw(bodyRaw);
+        www.downloadHandler = new DownloadHandlerBuffer();
+        www.SetRequestHeader("Content-Type", "application/json");
 
-        UnityWebRequest www = UnityWebRequest.Post(baseURL + "/auth/login", form);
         yield return www.SendWebRequest();
 
         if (www.result == UnityWebRequest.Result.Success)
         {
-            lastLoginSuccess = www.downloadHandler.text.Contains("true");
+            string text = www.downloadHandler.text;
+            lastLoginSuccess = text.Contains("\"success\":true");
+
+            if (lastLoginSuccess)
+            {
+                // Extract JWT token from response
+                int tokenStart = text.IndexOf("\"token\":\"");
+                if (tokenStart >= 0)
+                {
+                    tokenStart += 9; // skip past "token":"
+                    int tokenEnd = text.IndexOf("\"", tokenStart);
+                    if (tokenEnd > tokenStart)
+                    {
+                        GameData.currentUserToken = text.Substring(tokenStart, tokenEnd - tokenStart);
+                        Debug.Log("✅ JWT token stored.");
+                    }
+                }
+            }
         }
         else
         {
             lastLoginSuccess = false;
+            Debug.LogError("❌ Login failed: " + www.error);
         }
+    }
+
+    // Helper: add Authorization header if token is available
+    private void AddAuthHeader(UnityWebRequest req)
+    {
+        if (!string.IsNullOrEmpty(GameData.currentUserToken))
+            req.SetRequestHeader("Authorization", "Bearer " + GameData.currentUserToken);
     }
 
     public IEnumerator GetPlayerStats(string username)

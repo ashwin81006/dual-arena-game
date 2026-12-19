@@ -39,20 +39,7 @@ public class MainMenuController : MonoBehaviour
     public void Load1v1()
     {
         Debug.Log("Button pressed: 1v1");
-        GameData.isTournamentMode = false;
         SceneManager.LoadScene("1v1Room");
-    }
-
-    public void LoadTournament()
-    {
-        Debug.Log("Button pressed: Tournament");
-        GameData.lastWinner = "";
-        GameData.tournamentMatchIndex = 0;
-        GameData.tournamentFinished = false;
-        GameData.tournamentMatches.Clear();
-        GameData.tournamentPlayers.Clear();
-        GameData.isTournamentMode = true;
-        SceneManager.LoadScene("TournamentSelect");
     }
 
     public void LoadStats()

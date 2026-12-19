@@ -21,20 +21,8 @@ EditorBuildSettings:
     path: Assets/Scenes/StatsScene.unity
     guid: a6a21e36335a1e34d8553857ab357604
   - enabled: 1
-    path: Assets/Scenes/TournamentScene.unity
-    guid: 2dd19eaf516d9a14ebffe7e7d7ac508b
-  - enabled: 1
     path: Assets/Scenes/MapSelection.unity
     guid: 0ed44bcb262e1b941af0aeefeb7d6c36
-  - enabled: 1
-    path: Assets/Scenes/TournamentSelect.unity
-    guid: 5b7b422977dc83847bf8af28459827fb
-  - enabled: 1
-    path: Assets/Scenes/PlayerSelectionScene.unity
-    guid: 44def2fa1238b834ca4e5fceb2881b0f
-  - enabled: 1
-    path: Assets/Scenes/TournamentMatchScene.unity
-    guid: f70481f154c011540a3fa4e6de11efb4
   - enabled: 1
     path: Assets/Scenes/HowToPlay.unity
     guid: 8f4269558eec4464fbc9d01da2d0e566

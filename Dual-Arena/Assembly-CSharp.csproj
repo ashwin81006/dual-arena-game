@@ -43,23 +43,16 @@
     <UnityVersion>6000.3.8f1</UnityVersion>
   </PropertyGroup>
   <ItemGroup>
-    <Analyzer Include="C:\Users\Ashy\.vscode\extensions\visualstudiotoolsforunity.vstuc-1.3.2\Analyzers\Microsoft.Unity.Analyzers.dll" />
     <Analyzer Include="C:\Program Files\Unity\Hub\Editor\6000.3.8f1\Editor\Data\Tools\BuildPipeline\Unity.SourceGenerators\Unity.SourceGenerators.dll" />
     <Analyzer Include="C:\Program Files\Unity\Hub\Editor\6000.3.8f1\Editor\Data\Tools\BuildPipeline\Unity.SourceGenerators\Unity.Properties.SourceGenerator.dll" />
     <Analyzer Include="C:\Program Files\Unity\Hub\Editor\6000.3.8f1\Editor\Data\Tools\BuildPipeline\Unity.SourceGenerators\Unity.UIToolkit.SourceGenerator.dll" />
   </ItemGroup>
   <ItemGroup>
-    <Compile Include="Assets\Scripts\PlayerSelectionManager.cs" />
-    <Compile Include="Assets\Scripts\PlayerRow.cs" />
     <Compile Include="Assets\Scripts\AboutManager.cs" />
     <Compile Include="Assets\Scripts\MapSelectionManager.cs" />
     <Compile Include="Assets\Scripts\StatsUIManager.cs" />
     <Compile Include="Assets\Scripts\APIManager.cs" />
     <Compile Include="Assets\Scripts\MoveSelectionManager.cs" />
-    <Compile Include="Assets\Scripts\LoadTournamentManager.cs" />
-    <Compile Include="Assets\Scripts\MatchData.cs" />
-    <Compile Include="Assets\Scripts\TournamentSetupManager.cs" />
-    <Compile Include="Assets\Scripts\TournamentBracketManager.cs" />
     <Compile Include="Assets\Scripts\HowToPlay.cs" />
     <Compile Include="Assets\Scripts\PlayerStatsUI.cs" />
     <Compile Include="Assets\Scripts\UserData.cs" />
@@ -69,7 +62,6 @@
     <Compile Include="Assets\Scripts\LoginManager.cs" />
     <Compile Include="Assets\Scripts\JsonHelper.cs" />
     <Compile Include="Assets\Scripts\RegisterManager.cs" />
-    <Compile Include="Assets\Scripts\PasswordManager.cs" />
     <Compile Include="Assets\Scripts\MainMenuController.cs" />
     <Compile Include="Assets\Scripts\GameData.cs" />
   </ItemGroup>

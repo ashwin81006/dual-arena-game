@@ -9,7 +9,6 @@ public class RegisterManager : MonoBehaviour
     public TMP_InputField passwordInput;
 
     public TextMeshProUGUI feedbackText;
-    public PlayerSelectionManager playerSelectionManager;
 
     public void Open()
     {
@@ -48,7 +47,6 @@ public class RegisterManager : MonoBehaviour
         {
             feedbackText.text = "Registered successfully!";
             Invoke(nameof(Close), 1.5f);
-             playerSelectionManager.RefreshUsers();
         }
         else
         {

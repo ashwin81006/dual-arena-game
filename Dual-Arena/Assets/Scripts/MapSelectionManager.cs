@@ -24,7 +24,7 @@ public class MapSelectionManager : MonoBehaviour
             }
         }
 
-        if (GameData.isHost && !GameData.isTournamentMode)
+        if (GameData.isHost)
         {
             GameData.currentRoomCode = "";
             if (statusText != null)
@@ -53,7 +53,7 @@ public class MapSelectionManager : MonoBehaviour
             }
         }
 
-        if (GameData.isHost && !GameData.isTournamentMode)
+        if (GameData.isHost)
         {
             if (string.IsNullOrEmpty(GameData.currentRoomCode))
             {
@@ -122,13 +122,6 @@ public class MapSelectionManager : MonoBehaviour
             return;
         }
 
-        // If in tournament mode, proceed to DualScene
-        if (GameData.isTournamentMode)
-        {
-            SceneManager.LoadScene("DualScene");
-            return;
-        }
-
         // If hosting a 1v1 online room, check if room created
         if (GameData.isHost)
         {
@@ -176,9 +169,6 @@ public class MapSelectionManager : MonoBehaviour
 
     public void GoBack()
     {
-        if (GameData.isTournamentMode)
-            SceneManager.LoadScene("TournamentMatchScene");
-        else
-            SceneManager.LoadScene("1v1Room");
+        SceneManager.LoadScene("1v1Room");
     }
 }

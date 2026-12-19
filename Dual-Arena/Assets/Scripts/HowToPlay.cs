@@ -65,11 +65,6 @@ public class HowToPlay : MonoBehaviour
         StartCoroutine(LoadRules("1v1"));
     }
 
-    public void ShowTournamentRules()
-    {
-        StartCoroutine(LoadRules("tournament"));
-    }
-
     public void BackGo()
     {
         rrule.text = "Rules";
