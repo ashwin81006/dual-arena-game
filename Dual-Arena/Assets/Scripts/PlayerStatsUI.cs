@@ -144,9 +144,14 @@ public class PlayerStatsUI : MonoBehaviour
 
         foreach (Transform child in canvas.transform)
         {
-            if (statsPanel != null && child.gameObject == statsPanel) continue;
+            if (child.gameObject == gameObject) continue;
+            if (api != null && child.gameObject == api.gameObject) continue;
+            if (transform.IsChildOf(child)) continue;
+            if (statsPanel != null && (child.gameObject == statsPanel || statsPanel.transform.IsChildOf(child))) continue;
+
             string n = child.gameObject.name.ToLowerInvariant();
-            if (n.Contains("bg") || n.Contains("overlay")) continue;
+            if (n.Contains("bg") || n.Contains("overlay") || n.Contains("manager")) continue;
+
             child.gameObject.SetActive(false);
         }
     }

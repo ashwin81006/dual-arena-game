@@ -63,6 +63,11 @@ public class MainMenuController : MonoBehaviour
         Debug.Log("Logging out user: " + GameData.currentUser);
         GameData.currentUser = "";
         GameData.myUsername = "";
+        GameData.currentUserToken = "";
+        GameData.currentRoomCode = "";
+        GameData.player1Name = "";
+        GameData.player2Name = "";
+        GameData.isHost = false;
         SceneManager.LoadScene("LoginScreen");
     }
 

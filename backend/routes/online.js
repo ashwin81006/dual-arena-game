@@ -1,8 +1,7 @@
 const express = require("express");
 const router = express.Router();
-const { verifyToken } = require('../middleware/auth');
+const { verifyToken } = require("../middleware/auth");
 const os = require("os");
-const db = require("../db");
 
 // In-memory state for active rooms
 const rooms = new Map();
@@ -69,8 +68,6 @@ router.post("/room/create", (req, res) => {
         p1HP: 100,
         p2HP: 100,
         winner: null,
-        rematchHost: false,
-        rematchGuest: false,
         createdAt: Date.now(),
         hostLastSeen: Date.now(),
         guestLastSeen: null
@@ -138,19 +135,19 @@ router.get("/room/status/:roomCode", (req, res) => {
         if (room.guest && u === room.guest.toLowerCase()) room.guestLastSeen = now;
     }
 
-    // Heartbeat timeout detection: if one user stopped polling for >6s during an active 2-player game
+    // Heartbeat timeout detection: 18s tolerance for mobile 4G/5G networks
     if (room.guest && room.status !== "finished") {
-        const TIMEOUT_MS = 6000;
+        const TIMEOUT_MS = 18000;
         if (room.hostLastSeen && (now - room.hostLastSeen > TIMEOUT_MS)) {
             room.status = "finished";
             room.winner = room.guest;
             room.disconnectedUser = room.host;
-            console.log(`[ONLINE] Host ${room.host} timed out (>6s) in Room ${roomCode}. ${room.guest} wins by default!`);
+            console.log(`[ONLINE] Host ${room.host} timed out (>18s) in Room ${roomCode}. ${room.guest} wins by default!`);
         } else if (room.guestLastSeen && (now - room.guestLastSeen > TIMEOUT_MS)) {
             room.status = "finished";
             room.winner = room.host;
             room.disconnectedUser = room.guest;
-            console.log(`[ONLINE] Guest ${room.guest} timed out (>6s) in Room ${roomCode}. ${room.host} wins by default!`);
+            console.log(`[ONLINE] Guest ${room.guest} timed out (>18s) in Room ${roomCode}. ${room.host} wins by default!`);
         }
     }
 
@@ -173,9 +170,7 @@ router.get("/room/status/:roomCode", (req, res) => {
         p1HP: room.p1HP,
         p2HP: room.p2HP,
         winner: room.winner,
-        disconnectedUser: room.disconnectedUser || null,
-        rematchHost: room.rematchHost,
-        rematchGuest: room.rematchGuest
+        disconnectedUser: room.disconnectedUser || null
     });
 });
 
@@ -187,14 +182,27 @@ router.post("/room/submitMoves", (req, res) => {
         return res.json({ success: false, message: "Room not found" });
     }
 
-    const parsedMoves = Array.isArray(moves) ? moves : JSON.parse(moves || "[]");
+    let parsedMoves;
+    try {
+        parsedMoves = Array.isArray(moves) ? moves : JSON.parse(moves || "[]");
+    } catch (parseErr) {
+        return res.status(400).json({ success: false, message: "Invalid moves JSON" });
+    }
+    if (!Array.isArray(parsedMoves)) {
+        return res.status(400).json({ success: false, message: "Moves must be an array" });
+    }
 
-    if (username === room.host) {
+    const u = (username || "").toString().trim();
+    const isExactHost = u === room.host;
+    const isExactGuest = u === room.guest;
+    const hostSameAsGuest = room.host && room.guest && room.host.toLowerCase() === room.guest.toLowerCase();
+
+    if (isExactHost || (!hostSameAsGuest && room.host && u.toLowerCase() === room.host.toLowerCase())) {
         room.p1Moves = parsedMoves;
-        console.log(`[ONLINE] Room ${roomCode} - ${username} (Host) submitted moves:`, parsedMoves);
-    } else if (username === room.guest) {
+        console.log(`[ONLINE] Room ${roomCode} - ${u} (Host) submitted moves:`, parsedMoves);
+    } else if (isExactGuest || (!hostSameAsGuest && room.guest && u.toLowerCase() === room.guest.toLowerCase())) {
         room.p2Moves = parsedMoves;
-        console.log(`[ONLINE] Room ${roomCode} - ${username} (Guest) submitted moves:`, parsedMoves);
+        console.log(`[ONLINE] Room ${roomCode} - ${u} (Guest) submitted moves:`, parsedMoves);
     } else {
         return res.json({ success: false, message: "User is not part of this room" });
     }
@@ -243,34 +251,6 @@ router.post("/room/finishMatch", (req, res) => {
     res.json({ success: true });
 });
 
-// REMATCH
-router.post("/room/rematch", (req, res) => {
-    const { roomCode, username } = req.body;
-    const room = rooms.get(roomCode ? roomCode.toString().trim() : "");
-    if (!room) {
-        return res.json({ success: false, message: "Room not found" });
-    }
-
-    if (username === room.host) room.rematchHost = true;
-    if (username === room.guest) room.rematchGuest = true;
-
-    if (room.rematchHost && room.rematchGuest) {
-        // Reset for new match
-        room.currentRound = 1;
-        room.p1Moves = null;
-        room.p2Moves = null;
-        room.p1HP = 100;
-        room.p2HP = 100;
-        room.winner = null;
-        room.status = "playing";
-        room.rematchHost = false;
-        room.rematchGuest = false;
-        console.log(`[ONLINE] Room ${roomCode} rematch started!`);
-    }
-
-    res.json({ success: true, room });
-});
-
 // LEAVE / DISCONNECT ROOM
 router.post("/room/leave", (req, res) => {
     const { roomCode, username } = req.body;
@@ -302,5 +282,21 @@ router.post("/room/leave", (req, res) => {
     }
     res.json({ success: true });
 });
+
+// Prune abandoned or completed rooms older than 30 minutes to avoid unbounded memory growth
+const ROOM_TTL_MS = 30 * 60 * 1000;
+setInterval(() => {
+    const now = Date.now();
+    for (const [code, room] of rooms.entries()) {
+        const lastActivity = Math.max(
+            room.createdAt || 0,
+            room.hostLastSeen || 0,
+            room.guestLastSeen || 0
+        );
+        if (now - lastActivity > ROOM_TTL_MS) {
+            rooms.delete(code);
+        }
+    }
+}, 5 * 60 * 1000).unref();
 
 module.exports = router;

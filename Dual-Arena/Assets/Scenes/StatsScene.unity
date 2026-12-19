@@ -474,7 +474,7 @@ MonoBehaviour:
       m_Calls:
       - m_Target: {fileID: 413801185}
         m_TargetAssemblyTypeName: StatsUIManager, Assembly-CSharp
-        m_MethodName: goos
+        m_MethodName: hidebak
         m_Mode: 1
         m_Arguments:
           m_ObjectArgument: {fileID: 0}
@@ -3334,7 +3334,7 @@ MonoBehaviour:
       m_Calls:
       - m_Target: {fileID: 413801185}
         m_TargetAssemblyTypeName: StatsUIManager, Assembly-CSharp
-        m_MethodName: ShowTournamentStats
+        m_MethodName: gobak2
         m_Mode: 1
         m_Arguments:
           m_ObjectArgument: {fileID: 0}
@@ -3343,7 +3343,7 @@ MonoBehaviour:
           m_FloatArgument: 0
           m_StringArgument: 
           m_BoolArgument: 0
-        m_CallState: 2
+        m_CallState: 0
 --- !u!114 &1574078228
 MonoBehaviour:
   m_ObjectHideFlags: 0

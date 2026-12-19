@@ -586,7 +586,7 @@ RectTransform:
   m_GameObject: {fileID: 344728759}
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 0.95195574, y: 1.0462924, z: 1.7454801}
+  m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 1172909176}
@@ -597,8 +597,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: 1, y: 0}
-  m_SizeDelta: {x: 108.9999, y: 0}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: 0, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &344728761
 MonoBehaviour:
@@ -2754,7 +2754,7 @@ MonoBehaviour:
   api: {fileID: 815385989}
   panel: {fileID: 344728759}
   leftText: {fileID: 1556935082}
-  rrule: {fileID: 1556935082}
+  rrule: {fileID: 1222705595}
   rightText: {fileID: 1676134338}
   rulesText: {fileID: 1556935082}
   BackBtn: {fileID: 1172909175}

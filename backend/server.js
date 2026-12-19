@@ -3,7 +3,11 @@ const cors = require("cors");
 const os = require("os");
 const swaggerUi = require("swagger-ui-express");
 const swaggerSpec = require("./swagger");
+const { getJwtSecret, isProduction } = require("./config");
 require("dotenv").config();
+
+// Fail fast on startup if production is missing JWT_SECRET
+getJwtSecret();
 
 const app = express();
 
@@ -11,9 +15,16 @@ app.use(cors());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
-// Swagger Docs
-app.use("/swagger", swaggerUi.serve, swaggerUi.setup(swaggerSpec));
-app.get("/swagger.json", (req, res) => res.json(swaggerSpec));
+// Healthcheck endpoint for hosting platforms
+app.get("/health", (req, res) => {
+    res.json({ status: "ok", uptime: Math.floor(process.uptime()) });
+});
+
+// Gate Swagger Docs in production unless explicitly enabled
+if (!isProduction || process.env.ENABLE_SWAGGER === "true") {
+    app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(swaggerSpec));
+    app.get("/api-docs.json", (req, res) => res.json(swaggerSpec));
+}
 
 // Routes
 app.use("/auth", require("./routes/auth"));
@@ -28,7 +39,7 @@ app.listen(PORT, "0.0.0.0", () => {
     console.log(`===================================================`);
     console.log(`🎮 DUEL ARENA ONLINE SERVER RUNNING ON PORT ${PORT}`);
     console.log(`- Local URL:   http://localhost:${PORT}`);
-    
+
     const nets = os.networkInterfaces();
     for (const name of Object.keys(nets)) {
         for (const net of nets[name]) {

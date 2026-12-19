@@ -107,12 +107,12 @@ public class MoveSelectionManager : MonoBehaviour
                         if (!string.IsNullOrEmpty(res.guest))
                         {
                             GameData.player2Name = res.guest;
-                            if (roundManager != null && roundManager.player2NameText != null)
+                            if (roundManager != null)
                             {
-                                roundManager.player2NameText.text = res.guest;
+                                roundManager.UpdatePlayerNameLabels();
+                                roundManager.SetButtons(true);
                             }
-                            if (statusText != null) statusText.text = res.guest + " joined! Choose 3 moves (0/3)";
-                            if (roundManager != null) roundManager.SetButtons(true);
+                            if (statusText != null) statusText.text = "<color=#FCA5A5><b>" + res.guest + "</b></color> joined! Choose 3 moves (0/3)";
                         }
                     }
 

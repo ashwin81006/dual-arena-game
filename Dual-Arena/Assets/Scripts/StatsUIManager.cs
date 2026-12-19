@@ -197,7 +197,7 @@ public class StatsUIManager : MonoBehaviour
                 csf.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
             }
 
-            // Center Back button below Scroll View inside resultsPanel
+            // Center Back button below Scroll View inside resultsPanel and close panel smoothly
             foreach (Button btn in resultsPanel.GetComponentsInChildren<Button>(true))
             {
                 RectTransform brt = btn.GetComponent<RectTransform>();
@@ -210,6 +210,9 @@ public class StatsUIManager : MonoBehaviour
                     brt.anchoredPosition = new Vector2(0f, -385f);
                     brt.sizeDelta = new Vector2(320f, 74f);
                 }
+
+                btn.onClick.RemoveAllListeners();
+                btn.onClick.AddListener(hidebak);
             }
         }
     }

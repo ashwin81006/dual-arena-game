@@ -60,6 +60,7 @@ public class APIManager : MonoBehaviour
     public string baseURL => GameData.serverURL;
 
     public bool lastLoginSuccess;
+    public string lastLoginError = "";
     public bool lastRegisterSuccess;
     public OnlineRoomStatusResponse lastJoinedRoom;
     public string lastPlayerStatsJSON;
@@ -84,13 +85,34 @@ public class APIManager : MonoBehaviour
         public List<User> users;
     }
 
+    [System.Serializable]
+    private class LoginPayload { public string username; public string password; }
+
+    [System.Serializable]
+    private class CreateRoomPayload { public string host; public int mapId; }
+
+    [System.Serializable]
+    private class JoinRoomPayload { public string guest; public string roomCode; }
+
+    [System.Serializable]
+    private class RoomUserPayload { public string username; public string roomCode; }
+
+    [System.Serializable]
+    private class SubmitMovesPayload { public string roomCode; public string username; public List<int> moves; public int round; }
+
+    [System.Serializable]
+    private class NextRoundPayload { public string roomCode; public int round; public int p1HP; public int p2HP; }
+
+    [System.Serializable]
+    private class FinishMatchPayload { public string roomCode; public string winner; }
+
     // =================================================================
     // ONLINE 1V1 ROOM API
     // =================================================================
 
     public IEnumerator CreateOnlineRoom(string host, int mapId, System.Action<bool, string> callback)
     {
-        string jsonBody = "{\"host\":\"" + host + "\",\"mapId\":" + mapId + "}";
+        string jsonBody = JsonUtility.ToJson(new CreateRoomPayload { host = host, mapId = mapId });
         UnityWebRequest req = new UnityWebRequest(baseURL + "/online/room/create", "POST");
         byte[] bodyRaw = Encoding.UTF8.GetBytes(jsonBody);
         req.uploadHandler = new UploadHandlerRaw(bodyRaw);
@@ -114,7 +136,7 @@ public class APIManager : MonoBehaviour
 
     public IEnumerator JoinOnlineRoom(string guest, string roomCode, System.Action<bool, string> callback)
     {
-        string jsonBody = "{\"guest\":\"" + guest + "\",\"roomCode\":\"" + roomCode + "\"}";
+        string jsonBody = JsonUtility.ToJson(new JoinRoomPayload { guest = guest, roomCode = roomCode });
         UnityWebRequest req = new UnityWebRequest(baseURL + "/online/room/join", "POST");
         byte[] bodyRaw = Encoding.UTF8.GetBytes(jsonBody);
         req.uploadHandler = new UploadHandlerRaw(bodyRaw);
@@ -139,7 +161,7 @@ public class APIManager : MonoBehaviour
 
     public IEnumerator LeaveOnlineRoom(string roomCode, string username)
     {
-        string jsonBody = "{\"username\":\"" + username + "\",\"roomCode\":\"" + roomCode + "\"}";
+        string jsonBody = JsonUtility.ToJson(new RoomUserPayload { username = username, roomCode = roomCode });
         UnityWebRequest req = new UnityWebRequest(baseURL + "/online/room/leave", "POST");
         byte[] bodyRaw = Encoding.UTF8.GetBytes(jsonBody);
         req.uploadHandler = new UploadHandlerRaw(bodyRaw);
@@ -173,8 +195,7 @@ public class APIManager : MonoBehaviour
 
     public IEnumerator SubmitOnlineMoves(string roomCode, string username, List<int> moves, int round, System.Action<bool, bool> callback)
     {
-        string movesJson = "[" + string.Join(",", moves) + "]";
-        string jsonBody = "{\"roomCode\":\"" + roomCode + "\",\"username\":\"" + username + "\",\"moves\":" + movesJson + ",\"round\":" + round + "}";
+        string jsonBody = JsonUtility.ToJson(new SubmitMovesPayload { roomCode = roomCode, username = username, moves = moves, round = round });
 
         UnityWebRequest req = new UnityWebRequest(baseURL + "/online/room/submitMoves", "POST");
         byte[] bodyRaw = Encoding.UTF8.GetBytes(jsonBody);
@@ -199,7 +220,7 @@ public class APIManager : MonoBehaviour
 
     public IEnumerator AdvanceOnlineRound(string roomCode, int round, int p1HP, int p2HP, System.Action<bool> callback)
     {
-        string jsonBody = "{\"roomCode\":\"" + roomCode + "\",\"round\":" + round + ",\"p1HP\":" + p1HP + ",\"p2HP\":" + p2HP + "}";
+        string jsonBody = JsonUtility.ToJson(new NextRoundPayload { roomCode = roomCode, round = round, p1HP = p1HP, p2HP = p2HP });
         UnityWebRequest req = new UnityWebRequest(baseURL + "/online/room/nextRound", "POST");
         byte[] bodyRaw = Encoding.UTF8.GetBytes(jsonBody);
         req.uploadHandler = new UploadHandlerRaw(bodyRaw);
@@ -213,7 +234,7 @@ public class APIManager : MonoBehaviour
 
     public IEnumerator FinishOnlineMatch(string roomCode, string winner, System.Action<bool> callback)
     {
-        string jsonBody = "{\"roomCode\":\"" + roomCode + "\",\"winner\":\"" + winner + "\"}";
+        string jsonBody = JsonUtility.ToJson(new FinishMatchPayload { roomCode = roomCode, winner = winner });
         UnityWebRequest req = new UnityWebRequest(baseURL + "/online/room/finishMatch", "POST");
         byte[] bodyRaw = Encoding.UTF8.GetBytes(jsonBody);
         req.uploadHandler = new UploadHandlerRaw(bodyRaw);
@@ -268,6 +289,7 @@ public class APIManager : MonoBehaviour
         form.AddField("rounds", json);
 
         UnityWebRequest www = UnityWebRequest.Post(baseURL + "/match/saveMatch", form);
+        AddAuthHeader(www);
         yield return www.SendWebRequest();
 
         if (www.result == UnityWebRequest.Result.Success)
@@ -280,26 +302,18 @@ public class APIManager : MonoBehaviour
         }
     }
 
-    public IEnumerator SaveMatch(string p1, string p2, string winner, int mapId)
-    {
-        WWWForm form = new WWWForm();
-        form.AddField("player1", p1);
-        form.AddField("player2", p2);
-        form.AddField("winner", winner);
-        form.AddField("mapId", mapId);
-
-        UnityWebRequest www = UnityWebRequest.Post(baseURL + "/match/saveMatch", form);
-        yield return www.SendWebRequest();
-    }
-
     public IEnumerator Login(string username, string password)
     {
-        string jsonBody = "{\"username\":\"" + username + "\",\"password\":\"" + password + "\"}";
+        lastLoginSuccess = false;
+        lastLoginError = "";
+
+        string jsonBody = JsonUtility.ToJson(new LoginPayload { username = username, password = password });
         UnityWebRequest www = new UnityWebRequest(baseURL + "/auth/login", "POST");
         byte[] bodyRaw = Encoding.UTF8.GetBytes(jsonBody);
         www.uploadHandler = new UploadHandlerRaw(bodyRaw);
         www.downloadHandler = new DownloadHandlerBuffer();
         www.SetRequestHeader("Content-Type", "application/json");
+        www.timeout = 8;
 
         yield return www.SendWebRequest();
 
@@ -323,11 +337,16 @@ public class APIManager : MonoBehaviour
                     }
                 }
             }
+            else
+            {
+                lastLoginError = "Wrong username or password!";
+            }
         }
         else
         {
             lastLoginSuccess = false;
-            Debug.LogError("❌ Login failed: " + www.error);
+            lastLoginError = "Cannot reach server (" + baseURL + "): " + www.error;
+            Debug.LogError("❌ Login failed: " + lastLoginError);
         }
     }
 

@@ -4,6 +4,9 @@ using System.Collections.Generic;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 using TMPro;
+#if ENABLE_INPUT_SYSTEM
+using UnityEngine.InputSystem;
+#endif
 
 [System.Serializable]
 public class MoveDataSend
@@ -78,6 +81,9 @@ public class RoundManager : MonoBehaviour
     private GameObject quitConfirmPanel;
     private TextMeshProUGUI quitConfirmText;
     private Button confirmQuitBtn;
+    private GameObject resultCardObj;
+    private Image resultCardImage;
+    private Outline resultCardOutline;
 
     public void PlayAgain()
     {
@@ -123,10 +129,30 @@ public class RoundManager : MonoBehaviour
             }
         }
 
-        if (player1NameText != null) player1NameText.text = GameData.player1Name;
-        if (player2NameText != null) player2NameText.text = GameData.player2Name;
+        // Rebind HP texts to the actual P1_HP / P2_HP labels above the HP bars (and clear misplaced name-box HP labels)
+        Canvas hudCanvas = FindFirstObjectByType<Canvas>();
+        if (hudCanvas != null)
+        {
+            if (player1HPText != null && player1HPText.gameObject.name != "P1_HP")
+                player1HPText.text = "";
+            if (player2HPText != null && player2HPText.gameObject.name != "P2_HP")
+                player2HPText.text = "";
+
+            Transform p1HpTr = hudCanvas.transform.Find("p1_hpbg/P1_HP");
+            if (p1HpTr != null) player1HPText = p1HpTr.GetComponent<TextMeshProUGUI>();
+
+            Transform p2HpTr = hudCanvas.transform.Find("p2_hpbg/P2_HP");
+            if (p2HpTr != null) player2HPText = p2HpTr.GetComponent<TextMeshProUGUI>();
+        }
+
+        // Prevent move log from overwriting player name labels
+        if (p1MoveText == player1NameText) p1MoveText = null;
+        if (p2MoveText == player2NameText) p2MoveText = null;
+
+        UpdatePlayerNameLabels();
 
         UpdateMapBackground();
+        DisableHudRaycasts();
         SetupEndScreenUI();
         CreateQuitUI();
         DuelArenaUITheme.ApplyThemeToActiveScene();
@@ -142,7 +168,12 @@ public class RoundManager : MonoBehaviour
 
     void Update()
     {
-        if (Input.GetKeyDown(KeyCode.Escape) && !resultShown && quitConfirmPanel != null)
+#if ENABLE_INPUT_SYSTEM
+        bool escapePressed = Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame;
+#else
+        bool escapePressed = Input.GetKeyDown(KeyCode.Escape);
+#endif
+        if (escapePressed && !resultShown && quitConfirmPanel != null)
         {
             if (quitConfirmPanel.activeSelf)
                 CloseQuitConfirm();
@@ -151,14 +182,125 @@ public class RoundManager : MonoBehaviour
         }
     }
 
+    public void UpdatePlayerNameLabels()
+    {
+        string myName = !string.IsNullOrEmpty(GameData.myUsername) ? GameData.myUsername : GameData.currentUser;
+        bool p1IsMe = !string.IsNullOrEmpty(myName)
+            ? string.Equals(GameData.player1Name, myName, System.StringComparison.OrdinalIgnoreCase)
+            : GameData.isHost;
+        bool p2IsMe = !p1IsMe && (!string.IsNullOrEmpty(myName)
+            ? string.Equals(GameData.player2Name, myName, System.StringComparison.OrdinalIgnoreCase)
+            : !GameData.isHost);
+
+        Color selfColor = new Color(0.29f, 0.87f, 0.50f, 1f);     // Bright Emerald Green for current player
+        Color opponentColor = new Color(0.98f, 0.65f, 0.65f, 1f); // Soft Coral for opponent
+        Color waitingColor = new Color(0.80f, 0.84f, 0.90f, 1f);  // Neutral slate while waiting
+
+        if (player1NameText != null)
+        {
+            player1NameText.fontStyle = FontStyles.Bold;
+            player1NameText.color = p1IsMe ? selfColor : opponentColor;
+            player1NameText.text = p1IsMe
+                ? GameData.player1Name + " (YOU)"
+                : GameData.player1Name;
+            AddLabelShadow(player1NameText.gameObject);
+        }
+
+        if (player2NameText != null)
+        {
+            bool waiting = string.IsNullOrEmpty(GameData.player2Name) || GameData.player2Name.Contains("Waiting");
+            player2NameText.fontStyle = FontStyles.Bold;
+            player2NameText.color = p2IsMe ? selfColor : (waiting ? waitingColor : opponentColor);
+            player2NameText.text = p2IsMe
+                ? GameData.player2Name + " (YOU)"
+                : GameData.player2Name;
+            AddLabelShadow(player2NameText.gameObject);
+        }
+
+        if (roundText != null) AddLabelShadow(roundText.gameObject);
+        if (player1HPText != null) AddLabelShadow(player1HPText.gameObject);
+        if (player2HPText != null) AddLabelShadow(player2HPText.gameObject);
+    }
+
+    void AddLabelShadow(GameObject go)
+    {
+        if (go == null) return;
+        Shadow sh = go.GetComponent<Shadow>();
+        if (sh == null) sh = go.AddComponent<Shadow>();
+        sh.effectColor = new Color(0f, 0f, 0f, 0.90f);
+        sh.effectDistance = new Vector2(2f, -2f);
+    }
+
+    void DisableHudRaycasts()
+    {
+        if (statusPanel != null)
+        {
+            Image sImg = statusPanel.GetComponent<Image>();
+            if (sImg != null) sImg.raycastTarget = false;
+        }
+        if (statusText != null)
+        {
+            statusText.raycastTarget = false;
+            statusText.margin = Vector4.zero;
+            RectTransform srt = statusText.GetComponent<RectTransform>();
+            if (srt != null)
+            {
+                srt.anchorMin = Vector2.zero;
+                srt.anchorMax = Vector2.one;
+                srt.anchoredPosition = Vector2.zero;
+                srt.sizeDelta = new Vector2(-16f, -8f);
+            }
+        }
+        if (roundText != null) roundText.raycastTarget = false;
+        if (player1NameText != null) player1NameText.raycastTarget = false;
+        if (player2NameText != null) player2NameText.raycastTarget = false;
+        if (player1HPText != null) player1HPText.raycastTarget = false;
+        if (player2HPText != null) player2HPText.raycastTarget = false;
+    }
+
     void SetupEndScreenUI()
     {
         // Never show Play Again or Next Match
         if (playAgainButton != null) playAgainButton.SetActive(false);
         if (nextMatchButton != null) nextMatchButton.SetActive(false);
 
+        if (resultPanel != null)
+        {
+            // Hide legacy "VICTORY!!!" TMP objects inside resultPanel so only our styled resultText is shown
+            foreach (TextMeshProUGUI tmp in resultPanel.GetComponentsInChildren<TextMeshProUGUI>(true))
+            {
+                if (tmp == resultText || tmp == statsText) continue;
+                if (tmp.GetComponentInParent<Button>(true) != null) continue;
+                tmp.gameObject.SetActive(false);
+            }
+
+            if (resultCardObj == null)
+            {
+                resultCardObj = new GameObject("ResultCard");
+                resultCardObj.transform.SetParent(resultPanel.transform, false);
+                resultCardObj.transform.SetSiblingIndex(0);
+
+                RectTransform crt = resultCardObj.AddComponent<RectTransform>();
+                crt.anchorMin = new Vector2(0.5f, 0.5f);
+                crt.anchorMax = new Vector2(0.5f, 0.5f);
+                crt.pivot = new Vector2(0.5f, 0.5f);
+                crt.anchoredPosition = Vector2.zero;
+                crt.sizeDelta = new Vector2(920f, 520f);
+
+                resultCardImage = resultCardObj.AddComponent<Image>();
+                resultCardImage.color = new Color(0.06f, 0.07f, 0.10f, 0.96f);
+                resultCardImage.raycastTarget = false;
+
+                resultCardOutline = resultCardObj.AddComponent<Outline>();
+                resultCardOutline.effectColor = new Color(1f, 1f, 1f, 0.5f);
+                resultCardOutline.effectDistance = new Vector2(3f, -3f);
+            }
+        }
+
         if (resultText != null)
         {
+            resultText.margin = Vector4.zero;
+            resultText.textWrappingMode = TextWrappingModes.Normal;
             RectTransform rt = resultText.GetComponent<RectTransform>();
             if (rt != null)
             {
@@ -166,19 +308,21 @@ public class RoundManager : MonoBehaviour
                 rt.anchorMin = new Vector2(0.5f, 0.5f);
                 rt.anchorMax = new Vector2(0.5f, 0.5f);
                 rt.pivot = new Vector2(0.5f, 0.5f);
-                rt.anchoredPosition = new Vector2(0f, 150f);
-                rt.sizeDelta = new Vector2(1000f, 150f);
+                rt.anchoredPosition = new Vector2(0f, 130f);
+                rt.sizeDelta = new Vector2(840f, 160f);
             }
             resultText.alignment = TextAlignmentOptions.Center;
             resultText.enableAutoSizing = true;
-            resultText.fontSizeMin = 30;
-            resultText.fontSizeMax = 64;
+            resultText.fontSizeMin = 28;
+            resultText.fontSizeMax = 52;
             resultText.fontStyle = FontStyles.Bold;
             resultText.color = Color.white;
         }
 
         if (statsText != null)
         {
+            statsText.margin = Vector4.zero;
+            statsText.textWrappingMode = TextWrappingModes.Normal;
             RectTransform rt = statsText.GetComponent<RectTransform>();
             if (rt != null)
             {
@@ -186,13 +330,13 @@ public class RoundManager : MonoBehaviour
                 rt.anchorMin = new Vector2(0.5f, 0.5f);
                 rt.anchorMax = new Vector2(0.5f, 0.5f);
                 rt.pivot = new Vector2(0.5f, 0.5f);
-                rt.anchoredPosition = new Vector2(0f, 0f);
-                rt.sizeDelta = new Vector2(800f, 160f);
+                rt.anchoredPosition = new Vector2(0f, -25f);
+                rt.sizeDelta = new Vector2(840f, 130f);
             }
             statsText.alignment = TextAlignmentOptions.Center;
             statsText.enableAutoSizing = true;
-            statsText.fontSizeMin = 24;
-            statsText.fontSizeMax = 38;
+            statsText.fontSizeMin = 22;
+            statsText.fontSizeMax = 32;
             statsText.color = Color.white;
         }
 
@@ -205,11 +349,30 @@ public class RoundManager : MonoBehaviour
                 rt.anchorMin = new Vector2(0.5f, 0.5f);
                 rt.anchorMax = new Vector2(0.5f, 0.5f);
                 rt.pivot = new Vector2(0.5f, 0.5f);
-                rt.anchoredPosition = new Vector2(-210f, -190f);
-                rt.sizeDelta = new Vector2(340f, 74f);
+                rt.anchoredPosition = new Vector2(-190f, -170f);
+                rt.sizeDelta = new Vector2(320f, 74f);
             }
             TextMeshProUGUI lbl = mainMenuButton.GetComponentInChildren<TextMeshProUGUI>(true);
-            if (lbl != null) lbl.text = "Main Menu";
+            if (lbl != null)
+            {
+                lbl.gameObject.SetActive(true);
+                lbl.text = "Main Menu";
+                lbl.color = Color.black;
+                lbl.fontStyle = FontStyles.Bold;
+                lbl.fontWeight = FontWeight.Black;
+                lbl.alignment = TextAlignmentOptions.Center;
+                lbl.margin = Vector4.zero;
+                lbl.raycastTarget = false;
+                RectTransform lrt = lbl.GetComponent<RectTransform>();
+                if (lrt != null)
+                {
+                    lrt.localScale = Vector3.one;
+                    lrt.anchorMin = Vector2.zero;
+                    lrt.anchorMax = Vector2.one;
+                    lrt.anchoredPosition = Vector2.zero;
+                    lrt.sizeDelta = Vector2.zero;
+                }
+            }
 
             Button btn = mainMenuButton.GetComponent<Button>();
             if (btn != null)
@@ -228,11 +391,30 @@ public class RoundManager : MonoBehaviour
                 rt.anchorMin = new Vector2(0.5f, 0.5f);
                 rt.anchorMax = new Vector2(0.5f, 0.5f);
                 rt.pivot = new Vector2(0.5f, 0.5f);
-                rt.anchoredPosition = new Vector2(210f, -190f);
-                rt.sizeDelta = new Vector2(340f, 74f);
+                rt.anchoredPosition = new Vector2(190f, -170f);
+                rt.sizeDelta = new Vector2(320f, 74f);
             }
             TextMeshProUGUI lbl = MapSelectButton.GetComponentInChildren<TextMeshProUGUI>(true);
-            if (lbl != null) lbl.text = "1v1 Menu";
+            if (lbl != null)
+            {
+                lbl.gameObject.SetActive(true);
+                lbl.text = "1v1 Menu";
+                lbl.color = Color.black;
+                lbl.fontStyle = FontStyles.Bold;
+                lbl.fontWeight = FontWeight.Black;
+                lbl.alignment = TextAlignmentOptions.Center;
+                lbl.margin = Vector4.zero;
+                lbl.raycastTarget = false;
+                RectTransform lrt = lbl.GetComponent<RectTransform>();
+                if (lrt != null)
+                {
+                    lrt.localScale = Vector3.one;
+                    lrt.anchorMin = Vector2.zero;
+                    lrt.anchorMax = Vector2.one;
+                    lrt.anchoredPosition = Vector2.zero;
+                    lrt.sizeDelta = Vector2.zero;
+                }
+            }
 
             Button btn = MapSelectButton.GetComponent<Button>();
             if (btn != null)
@@ -464,8 +646,8 @@ public class RoundManager : MonoBehaviour
         if (player1HPBar != null) player1HPBar.value = player1HP;
         if (player2HPBar != null) player2HPBar.value = player2HP;
 
-        if (player1HPText != null) player1HPText.text = player1HP.ToString();
-        if (player2HPText != null) player2HPText.text = player2HP.ToString();
+        if (player1HPText != null) player1HPText.text = player1HP + " HP";
+        if (player2HPText != null) player2HPText.text = player2HP + " HP";
     }
 
     public void StartSimulation()
@@ -491,6 +673,7 @@ public class RoundManager : MonoBehaviour
 
         if (quitConfirmPanel != null) quitConfirmPanel.SetActive(false);
         if (quitButtonObj != null) quitButtonObj.SetActive(false);
+        if (statusPanel != null) statusPanel.SetActive(false);
         SetButtons(false);
 
         string myName = !string.IsNullOrEmpty(GameData.currentUser) ? GameData.currentUser : GameData.myUsername;
@@ -514,32 +697,82 @@ public class RoundManager : MonoBehaviour
             StartCoroutine(api.FinishOnlineMatch(GameData.currentRoomCode, winnerName, null));
         }
 
-        if (resultPanel != null) resultPanel.SetActive(true);
+        if (resultPanel != null)
+        {
+            resultPanel.SetActive(true);
+            Image bgImg = resultPanel.GetComponent<Image>();
+            if (bgImg != null)
+            {
+                bgImg.color = new Color(0.02f, 0.03f, 0.05f, 0.88f);
+            }
+        }
+
+        if (resultCardImage != null)
+        {
+            resultCardImage.color = new Color(0.06f, 0.07f, 0.10f, 0.97f);
+        }
+        if (resultCardOutline != null)
+        {
+            resultCardOutline.effectColor = iAmWinner
+                ? new Color(0.98f, 0.80f, 0.08f, 0.95f)  // Gold Victory border
+                : new Color(0.94f, 0.27f, 0.27f, 0.95f); // Crimson Defeat border
+        }
 
         if (resultText != null)
         {
-            if (isForfeit)
-            {
-                resultText.text = "WINNER: " + winnerName + "\n<size=50%><color=#FFD700>(" + disconnectNote + ")</color></size>";
-            }
-            else
-            {
-                resultText.text = "WINNER: " + winnerName;
-            }
+            string headline = iAmWinner
+                ? "<color=#FFD700>YOU WIN!</color>"
+                : "<color=#F87171>YOU LOSE</color>";
+            string subColor = iAmWinner ? "#4ADE80" : "#FCA5A5";
+            string sub = "\n<size=46%><color=" + subColor + ">Winner: <b>" + winnerName + "</b></color></size>";
+            string note = isForfeit
+                ? "\n<size=36%><color=#FDE047>(" + disconnectNote + ")</color></size>"
+                : "";
+
+            resultText.text = headline + sub + note;
         }
 
         if (statsText != null)
         {
-            statsText.text = "HP Remaining:\n" +
-                GameData.player1Name + ": " + player1HP + "\n" +
-                GameData.player2Name + ": " + player2HP;
+            bool p1IsMe = !string.IsNullOrEmpty(myName)
+                ? string.Equals(GameData.player1Name, myName, System.StringComparison.OrdinalIgnoreCase)
+                : GameData.isHost;
+            string p1Colored = p1IsMe
+                ? "<color=#4ADE80><b>" + GameData.player1Name + " (YOU): " + player1HP + " HP</b></color>"
+                : "<color=#FCA5A5>" + GameData.player1Name + ": " + player1HP + " HP</color>";
+            string p2Colored = !p1IsMe
+                ? "<color=#4ADE80><b>" + GameData.player2Name + " (YOU): " + player2HP + " HP</b></color>"
+                : "<color=#FCA5A5>" + GameData.player2Name + ": " + player2HP + " HP</color>";
+
+            statsText.text = "<b>FINAL HP</b>\n" + p1Colored + "   |   " + p2Colored +
+                "\n<size=75%><color=#CBD5E1>Rounds Completed: " + allRounds.Count + "</color></size>";
         }
 
         // Only Main Menu and 1v1 Menu buttons — no Play Again button
         if (playAgainButton != null) playAgainButton.SetActive(false);
         if (nextMatchButton != null) nextMatchButton.SetActive(false);
-        if (mainMenuButton != null) mainMenuButton.SetActive(true);
-        if (MapSelectButton != null) MapSelectButton.SetActive(true);
+        if (mainMenuButton != null)
+        {
+            mainMenuButton.SetActive(true);
+            TextMeshProUGUI lbl = mainMenuButton.GetComponentInChildren<TextMeshProUGUI>(true);
+            if (lbl != null)
+            {
+                lbl.gameObject.SetActive(true);
+                lbl.text = "Main Menu";
+                lbl.color = Color.black;
+            }
+        }
+        if (MapSelectButton != null)
+        {
+            MapSelectButton.SetActive(true);
+            TextMeshProUGUI lbl = MapSelectButton.GetComponentInChildren<TextMeshProUGUI>(true);
+            if (lbl != null)
+            {
+                lbl.gameObject.SetActive(true);
+                lbl.text = "1v1 Menu";
+                lbl.color = Color.black;
+            }
+        }
     }
 
     IEnumerator SimulateRounds()
@@ -685,12 +918,21 @@ public class RoundManager : MonoBehaviour
         if (p2MoveText != null) p2MoveText.text = "";
     }
 
+    string FormatColoredPlayer(string playerName)
+    {
+        string myName = !string.IsNullOrEmpty(GameData.myUsername) ? GameData.myUsername : GameData.currentUser;
+        bool isMe = !string.IsNullOrEmpty(myName) && string.Equals(playerName, myName, System.StringComparison.OrdinalIgnoreCase);
+        return isMe
+            ? "<color=#4ADE80><b>" + playerName + "</b></color>"
+            : "<color=#FCA5A5><b>" + playerName + "</b></color>";
+    }
+
     void ShowResultMessage(int winner, int p1Move, int p2Move)
     {
         if (statusText == null) return;
 
-        string p1 = GameData.player1Name;
-        string p2 = GameData.player2Name;
+        string p1 = FormatColoredPlayer(GameData.player1Name);
+        string p2 = FormatColoredPlayer(GameData.player2Name);
 
         if (winner == 0)
         {
@@ -844,7 +1086,7 @@ public class RoundManager : MonoBehaviour
         {
             lastP1Damage = 0;
             lastP2Damage = blockReflect;
-            if (statusText != null) statusText.text = GameData.player2Name + " deflects the attack! Hard luck for " + GameData.player1Name;
+            if (statusText != null) statusText.text = FormatColoredPlayer(GameData.player2Name) + " deflects the attack! Hard luck for " + FormatColoredPlayer(GameData.player1Name);
             DamagePlayer1(blockReflect);
             return;
         }
@@ -853,7 +1095,7 @@ public class RoundManager : MonoBehaviour
         {
             lastP2Damage = 0;
             lastP1Damage = blockReflect;
-            if (statusText != null) statusText.text = GameData.player1Name + " deflects the attack! Hard luck for " + GameData.player2Name;
+            if (statusText != null) statusText.text = FormatColoredPlayer(GameData.player1Name) + " deflects the attack! Hard luck for " + FormatColoredPlayer(GameData.player2Name);
             DamagePlayer2(blockReflect);
             return;
         }
@@ -875,23 +1117,23 @@ public class RoundManager : MonoBehaviour
 
     void DamagePlayer1(int dmg)
     {
-        string p1 = GameData.player1Name;
+        string p1 = FormatColoredPlayer(GameData.player1Name);
         int actualDamage = Mathf.Min(dmg, player1HP);
         player1HP -= actualDamage;
         lastP2Damage = actualDamage;
 
-        if (statusText != null) statusText.text += "\n-" + actualDamage + " HP for " + p1;
+        if (statusText != null) statusText.text += "\n<color=#F87171>-" + actualDamage + " HP</color> for " + p1;
         UpdateHPUI();
     }
 
     void DamagePlayer2(int dmg)
     {
-        string p2 = GameData.player2Name;
+        string p2 = FormatColoredPlayer(GameData.player2Name);
         int actualDamage = Mathf.Min(dmg, player2HP);
         player2HP -= actualDamage;
         lastP1Damage = actualDamage;
 
-        if (statusText != null) statusText.text += "\n-" + actualDamage + " HP for " + p2;
+        if (statusText != null) statusText.text += "\n<color=#F87171>-" + actualDamage + " HP</color> for " + p2;
         UpdateHPUI();
     }
 }

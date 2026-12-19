@@ -7,7 +7,6 @@ using System.Collections.Generic;
 
 public class LoginManager : MonoBehaviour
 {
-    public UserManager userManager;
     public APIManager api;
 
     [Header("Single Player Login")]
@@ -15,11 +14,6 @@ public class LoginManager : MonoBehaviour
     public TMP_InputField p1UsernameInput; // Text input for username (recommended for online)
     public TMP_InputField p1Password;
     public TextMeshProUGUI p1Status;
-
-    [Header("Online Room Controls")]
-    public TMP_Dropdown p2Dropdown;
-    public TMP_InputField p2Password; // Used as Room Code Input
-    public TextMeshProUGUI p2Status;
 
     [Header("Registration")]
     public TMP_InputField regUsername;
@@ -31,11 +25,14 @@ public class LoginManager : MonoBehaviour
     private GameObject playerPanel2Obj;
     private GameObject startBtnObj;
     private GameObject backBtnObj;
+    private TMP_InputField serverUrlInput;
 
     void Start()
     {
         FindUIReferences();
         SetupUI();
+        CreateServerConfigBar();
+        DuelArenaUITheme.ApplyThemeToActiveScene();
         PopulateDropdowns();
     }
 
@@ -122,10 +119,28 @@ public class LoginManager : MonoBehaviour
 
         if (p1Status != null)
         {
+            RectTransform srt = p1Status.GetComponent<RectTransform>();
+            if (srt != null)
+            {
+                srt.anchoredPosition = new Vector2(0f, -205f);
+                srt.sizeDelta = new Vector2(860f, 52f);
+            }
             p1Status.text = "Enter Username and Password";
             p1Status.color = Color.white;
             p1Status.fontStyle = FontStyles.Bold;
             p1Status.alignment = TextAlignmentOptions.Center;
+        }
+
+        if (registerPanel != null)
+        {
+            Transform regTitle = registerPanel.transform.Find("Title");
+            if (regTitle != null)
+            {
+                RectTransform rtrt = regTitle.GetComponent<RectTransform>();
+                if (rtrt != null) rtrt.anchoredPosition = new Vector2(0f, 400f);
+                TextMeshProUGUI rTmp = regTitle.GetComponent<TextMeshProUGUI>();
+                if (rTmp != null) rTmp.alignment = TextAlignmentOptions.Center;
+            }
         }
 
         if (backBtnObj != null)
@@ -136,6 +151,139 @@ public class LoginManager : MonoBehaviour
                 bTxt.text = "<b>Exit</b>";
                 bTxt.fontStyle = FontStyles.Bold;
                 bTxt.alignment = TextAlignmentOptions.Center;
+            }
+        }
+    }
+
+    void CreateServerConfigBar()
+    {
+        Canvas canvas = FindFirstObjectByType<Canvas>();
+        if (canvas == null) return;
+
+        // Avoid duplicating if Start runs again or object already exists
+        if (canvas.transform.Find("ServerConfigBar") != null) return;
+
+        GameObject bar = new GameObject("ServerConfigBar");
+        bar.transform.SetParent(canvas.transform, false);
+        RectTransform brt = bar.AddComponent<RectTransform>();
+        brt.anchorMin = new Vector2(0.5f, 0.5f);
+        brt.anchorMax = new Vector2(0.5f, 0.5f);
+        brt.pivot = new Vector2(0.5f, 0.5f);
+        brt.anchoredPosition = new Vector2(0f, -295f);
+        brt.sizeDelta = new Vector2(760f, 64f);
+
+        // Input field for Server IP / URL
+        GameObject inputObj = new GameObject("ServerUrlInput");
+        inputObj.transform.SetParent(bar.transform, false);
+        RectTransform irt = inputObj.AddComponent<RectTransform>();
+        irt.anchorMin = new Vector2(0.5f, 0.5f);
+        irt.anchorMax = new Vector2(0.5f, 0.5f);
+        irt.pivot = new Vector2(0.5f, 0.5f);
+        irt.anchoredPosition = new Vector2(-120f, 0f);
+        irt.sizeDelta = new Vector2(460f, 58f);
+
+        Image inputBg = inputObj.AddComponent<Image>();
+        inputBg.color = Color.white;
+
+        GameObject textArea = new GameObject("Text Area");
+        textArea.transform.SetParent(inputObj.transform, false);
+        RectTransform tart = textArea.AddComponent<RectTransform>();
+        tart.anchorMin = Vector2.zero;
+        tart.anchorMax = Vector2.one;
+        tart.offsetMin = new Vector2(14f, 6f);
+        tart.offsetMax = new Vector2(-14f, -6f);
+        textArea.AddComponent<RectMask2D>();
+
+        GameObject phObj = new GameObject("Placeholder");
+        phObj.transform.SetParent(textArea.transform, false);
+        RectTransform phrt = phObj.AddComponent<RectTransform>();
+        phrt.anchorMin = Vector2.zero;
+        phrt.anchorMax = Vector2.one;
+        phrt.offsetMin = Vector2.zero;
+        phrt.offsetMax = Vector2.zero;
+        TextMeshProUGUI phTmp = phObj.AddComponent<TextMeshProUGUI>();
+        phTmp.text = "Server IP (e.g. 172.26.228.170)";
+        phTmp.fontSize = 22f;
+        phTmp.alignment = TextAlignmentOptions.MidlineLeft;
+        phTmp.color = new Color(0.45f, 0.45f, 0.45f, 1f);
+
+        GameObject txtObj = new GameObject("Text");
+        txtObj.transform.SetParent(textArea.transform, false);
+        RectTransform trt = txtObj.AddComponent<RectTransform>();
+        trt.anchorMin = Vector2.zero;
+        trt.anchorMax = Vector2.one;
+        trt.offsetMin = Vector2.zero;
+        trt.offsetMax = Vector2.zero;
+        TextMeshProUGUI txtTmp = txtObj.AddComponent<TextMeshProUGUI>();
+        txtTmp.fontSize = 22f;
+        txtTmp.fontStyle = FontStyles.Bold;
+        txtTmp.alignment = TextAlignmentOptions.MidlineLeft;
+        txtTmp.color = Color.black;
+
+        serverUrlInput = inputObj.AddComponent<TMP_InputField>();
+        serverUrlInput.targetGraphic = inputBg;
+        serverUrlInput.textViewport = tart;
+        serverUrlInput.textComponent = txtTmp;
+        serverUrlInput.placeholder = phTmp;
+        serverUrlInput.text = GameData.serverURL;
+
+        // Save Server button
+        GameObject btnObj = new GameObject("SaveServerBtn");
+        btnObj.transform.SetParent(bar.transform, false);
+        RectTransform sbrt = btnObj.AddComponent<RectTransform>();
+        sbrt.anchorMin = new Vector2(0.5f, 0.5f);
+        sbrt.anchorMax = new Vector2(0.5f, 0.5f);
+        sbrt.pivot = new Vector2(0.5f, 0.5f);
+        sbrt.anchoredPosition = new Vector2(230f, 0f);
+        sbrt.sizeDelta = new Vector2(210f, 58f);
+
+        Image btnBg = btnObj.AddComponent<Image>();
+        btnBg.color = Color.white;
+        Button saveBtn = btnObj.AddComponent<Button>();
+        saveBtn.targetGraphic = btnBg;
+        saveBtn.onClick.AddListener(SaveServerURL);
+
+        GameObject bTxtObj = new GameObject("Text (TMP)");
+        bTxtObj.transform.SetParent(btnObj.transform, false);
+        RectTransform btrt = bTxtObj.AddComponent<RectTransform>();
+        btrt.anchorMin = Vector2.zero;
+        btrt.anchorMax = Vector2.one;
+        btrt.offsetMin = Vector2.zero;
+        btrt.offsetMax = Vector2.zero;
+        TextMeshProUGUI bTmp = bTxtObj.AddComponent<TextMeshProUGUI>();
+        bTmp.text = "Set Server";
+        bTmp.color = Color.black;
+        bTmp.alignment = TextAlignmentOptions.Center;
+    }
+
+    public void SaveServerURL()
+    {
+        if (serverUrlInput == null) return;
+        GameData.serverURL = serverUrlInput.text;
+        serverUrlInput.text = GameData.serverURL;
+        if (p1Status != null)
+        {
+            p1Status.text = "Server: " + GameData.serverURL + " (Connecting...)";
+            p1Status.color = Color.yellow;
+        }
+        StartCoroutine(TestServerAndRefreshUsers());
+    }
+
+    IEnumerator TestServerAndRefreshUsers()
+    {
+        yield return StartCoroutine(api.GetUsers());
+        PopulateDropdowns();
+        if (p1Status != null)
+        {
+            if (api.fetchedUsers != null && api.fetchedUsers.Count > 0)
+            {
+                p1Status.text = "Connected to " + GameData.serverURL;
+                p1Status.color = Color.green;
+            }
+            else
+            {
+                p1Status.text = "Check server at " + GameData.serverURL;
+                p1Status.color = Color.red;
             }
         }
     }
@@ -161,13 +309,6 @@ public class LoginManager : MonoBehaviour
                 if (idx >= 0) p1Dropdown.value = idx;
             }
         }
-
-        if (p2Dropdown != null)
-        {
-            p2Dropdown.ClearOptions();
-            List<string> options = new List<string> { "-- Quick Options --", "Server: Localhost (3000)" };
-            p2Dropdown.AddOptions(options);
-        }
     }
 
     // =================================================================
@@ -176,13 +317,6 @@ public class LoginManager : MonoBehaviour
 
     public void LoginP1()
     {
-        if (GameData.is1v1LobbyMode && !string.IsNullOrEmpty(GameData.currentUser))
-        {
-            // Already logged in in 1v1 lobby
-            p1Status.text = "Logged in: " + GameData.currentUser;
-            return;
-        }
-
         string username = "";
         if (p1UsernameInput != null && !string.IsNullOrEmpty(p1UsernameInput.text.Trim()))
         {
@@ -200,7 +334,7 @@ public class LoginManager : MonoBehaviour
             return;
         }
 
-        if (p1Password.text == "")
+        if (string.IsNullOrEmpty(p1Password.text))
         {
             p1Status.text = "Enter password!";
             p1Status.color = Color.red;
@@ -222,143 +356,20 @@ public class LoginManager : MonoBehaviour
             GameData.currentUser = username;
             GameData.myUsername = username;
             GameData.player1Name = username;
-            // Token is stored by APIManager.Login into GameData.currentUserToken automatically
             p1Status.text = "Login successful! Entering game...";
             p1Status.color = Color.green;
             p1Password.text = "";
 
             yield return new WaitForSeconds(0.6f);
 
-            // Flow: Once logged in, immediately enter MainMenu!
             GameData.is1v1LobbyMode = false;
             SceneManager.LoadScene("MainMenu");
         }
         else
         {
-            p1Status.text = "Wrong password!";
+            p1Status.text = !string.IsNullOrEmpty(api.lastLoginError) ? api.lastLoginError : "Wrong password!";
             p1Status.color = Color.red;
         }
-    }
-
-    // =================================================================
-    // JOIN ONLINE ROOM (P2_LoginBtn in scene)
-    // =================================================================
-
-    public void LoginP2()
-    {
-        JoinRoomClicked();
-    }
-
-    public void JoinRoomClicked()
-    {
-        if (string.IsNullOrEmpty(GameData.currentUser))
-        {
-            if (p2Status != null)
-            {
-                p2Status.text = "Please log in first!";
-                p2Status.color = Color.red;
-            }
-            return;
-        }
-
-        string roomCode = p2Password != null ? p2Password.text.Trim() : "";
-
-        // Check if user is configuring server URL
-        if (roomCode.StartsWith("http://") || roomCode.StartsWith("https://"))
-        {
-            GameData.serverURL = roomCode;
-            p2Status.text = "Server set to: " + roomCode;
-            p2Status.color = Color.green;
-            p2Password.text = "";
-            PopulateDropdowns();
-            return;
-        }
-
-        if (string.IsNullOrEmpty(roomCode))
-        {
-            if (p2Status != null)
-            {
-                p2Status.text = "Enter a 4-digit Room Code!";
-                p2Status.color = Color.red;
-            }
-            return;
-        }
-
-        StartCoroutine(JoinRoomRoutine(roomCode));
-    }
-
-    IEnumerator JoinRoomRoutine(string roomCode)
-    {
-        p2Status.text = "Connecting to room " + roomCode + "...";
-        p2Status.color = Color.yellow;
-
-        bool joined = false;
-        string errorMsg = "";
-
-        yield return StartCoroutine(api.JoinOnlineRoom(GameData.currentUser, roomCode, (success, msg) =>
-        {
-            joined = success;
-            errorMsg = msg;
-        }));
-
-        if (joined)
-        {
-            p2Status.text = "Connected! Joining arena...";
-            p2Status.color = Color.green;
-
-            GameData.currentRoomCode = roomCode;
-            GameData.isHost = false;
-            GameData.isOnlineMatch = true;
-
-            // Fetch room status to get host name and map
-            yield return StartCoroutine(api.GetOnlineRoomStatus(roomCode, (status) =>
-            {
-                if (status != null && status.success)
-                {
-                    GameData.player1Name = status.host;
-                    GameData.player2Name = GameData.currentUser;
-                    GameData.selectedMap = status.mapId;
-                }
-            }));
-
-            yield return new WaitForSeconds(0.5f);
-            SceneManager.LoadScene("DualScene");
-        }
-        else
-        {
-            p2Status.text = "Failed to join: " + (string.IsNullOrEmpty(errorMsg) ? "Room not found or full" : errorMsg);
-            p2Status.color = Color.red;
-        }
-    }
-
-    // =================================================================
-    // CREATE ONLINE ROOM (Start_Btn in scene)
-    // =================================================================
-
-    public void GoToMapSelection()
-    {
-        CreateRoomClicked();
-    }
-
-    public void CreateRoomClicked()
-    {
-        if (string.IsNullOrEmpty(GameData.currentUser))
-        {
-            if (p1Status != null)
-            {
-                p1Status.text = "Login required first!";
-                p1Status.color = Color.red;
-            }
-            return;
-        }
-
-        GameData.isHost = true;
-        GameData.isOnlineMatch = true;
-        GameData.player1Name = GameData.currentUser;
-        GameData.player2Name = "Waiting for Opponent...";
-
-        // Host selects map in MapSelection scene, which creates the room!
-        SceneManager.LoadScene("MapSelection");
     }
 
     // =================================================================
@@ -374,7 +385,7 @@ public class LoginManager : MonoBehaviour
             return;
         }
 
-        StartCoroutine(Register_API(regUsername.text, regPassword.text));
+        StartCoroutine(Register_API(regUsername.text.Trim(), regPassword.text));
     }
 
     IEnumerator Register_API(string username, string password)
@@ -414,19 +425,6 @@ public class LoginManager : MonoBehaviour
         {
             p1Status.text = "Enter password to login";
             p1Status.color = Color.white;
-        }
-    }
-
-    public void OnP2DropdownChanged()
-    {
-        if (p2Dropdown != null && p2Dropdown.value == 1)
-        {
-            GameData.serverURL = "http://localhost:3000";
-            if (p2Status != null)
-            {
-                p2Status.text = "Server set to http://localhost:3000";
-                p2Status.color = Color.cyan;
-            }
         }
     }
 

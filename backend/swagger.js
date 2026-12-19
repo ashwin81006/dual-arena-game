@@ -233,20 +233,6 @@ const swaggerSpec = {
                 }
             }
         },
-        "/online/room/rematch": {
-            post: {
-                tags: ["Online 1v1"],
-                summary: "Request a rematch in the current room",
-                security: [{ bearerAuth: [] }],
-                requestBody: {
-                    required: true,
-                    content: { "application/json": { schema: { $ref: "#/components/schemas/RoomActionRequest" } } }
-                },
-                responses: {
-                    200: { description: "Updated room rematch state" }
-                }
-            }
-        },
         "/online/room/leave": {
             post: {
                 tags: ["Online 1v1"],
@@ -261,53 +247,11 @@ const swaggerSpec = {
                 }
             }
         },
-        "/match/create": {
-            post: {
-                tags: ["Match"],
-                summary: "Create a match record",
-                requestBody: {
-                    required: true,
-                    content: {
-                        "application/json": {
-                            schema: {
-                                type: "object",
-                                properties: {
-                                    p1: { type: "integer" },
-                                    p2: { type: "integer" },
-                                    map: { type: "integer" }
-                                }
-                            }
-                        }
-                    }
-                },
-                responses: { 200: { description: "Created matchID" } }
-            }
-        },
-        "/match/winner": {
-            post: {
-                tags: ["Match"],
-                summary: "Update winner for an existing match",
-                requestBody: {
-                    required: true,
-                    content: {
-                        "application/json": {
-                            schema: {
-                                type: "object",
-                                properties: {
-                                    matchID: { type: "integer" },
-                                    winnerID: { type: "integer" }
-                                }
-                            }
-                        }
-                    }
-                },
-                responses: { 200: { description: "Update status" } }
-            }
-        },
         "/match/saveMatch": {
             post: {
                 tags: ["Match"],
                 summary: "Save a completed match and its round moves to MySQL",
+                security: [{ bearerAuth: [] }],
                 requestBody: {
                     required: true,
                     content: {
@@ -372,11 +316,19 @@ const swaggerSpec = {
                 responses: { 200: { description: "Most used move stats" } }
             }
         },
-        "/rules/rules": {
+        "/rules/{type}": {
             get: {
                 tags: ["Rules"],
-                summary: "Get rules",
+                summary: "Get rules (e.g. 1v1)",
+                parameters: [{ name: "type", in: "path", required: true, schema: { type: "string", example: "1v1" } }],
                 responses: { 200: { description: "Rules object" } }
+            }
+        },
+        "/health": {
+            get: {
+                tags: ["Online 1v1"],
+                summary: "Healthcheck endpoint",
+                responses: { 200: { description: "Server health status and uptime" } }
             }
         }
     }

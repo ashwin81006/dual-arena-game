@@ -29,6 +29,9 @@ public class Room1v1Manager : MonoBehaviour
             return;
         }
 
+        // Clear any leftover room state when returning to 1v1 lobby
+        GameData.currentRoomCode = "";
+
         if (api == null)
         {
             api = FindFirstObjectByType<APIManager>();
@@ -88,8 +91,27 @@ public class Room1v1Manager : MonoBehaviour
 
             if (roomCodeInput != null)
             {
+                roomCodeInput.characterLimit = 4;
+                roomCodeInput.contentType = TMP_InputField.ContentType.IntegerNumber;
+                if (roomCodeInput.placeholder is TextMeshProUGUI ph)
+                {
+                    ph.text = "Enter 4-digit Room Code...";
+                }
                 roomCodeInput.onSubmit.RemoveAllListeners();
                 roomCodeInput.onSubmit.AddListener((val) => SubmitJoinCode());
+            }
+
+            // Center Title & Status inside joinPanel cleanly
+            Transform panelTitle = joinPanel.transform.Find("Title");
+            if (panelTitle != null)
+            {
+                RectTransform trt = panelTitle.GetComponent<RectTransform>();
+                if (trt != null)
+                {
+                    trt.anchoredPosition = new Vector2(0f, 350f);
+                }
+                TextMeshProUGUI tTmp = panelTitle.GetComponent<TextMeshProUGUI>();
+                if (tTmp != null) tTmp.alignment = TextAlignmentOptions.Center;
             }
 
             // Auto-find status/error text inside joinPanel
@@ -97,11 +119,26 @@ public class Room1v1Manager : MonoBehaviour
             {
                 foreach (TextMeshProUGUI tmp in joinPanel.GetComponentsInChildren<TextMeshProUGUI>(true))
                 {
-                    if (tmp.GetComponentInParent<Button>() != null) continue;
-                    if (tmp.GetComponentInParent<TMP_InputField>() != null) continue;
-                    panelStatusText = tmp;
-                    break;
+                    if (tmp.GetComponentInParent<Button>(true) != null) continue;
+                    if (tmp.GetComponentInParent<TMP_InputField>(true) != null) continue;
+                    if (tmp.gameObject.name.ToLower().Contains("status"))
+                    {
+                        panelStatusText = tmp;
+                        break;
+                    }
                 }
+            }
+
+            if (panelStatusText != null)
+            {
+                RectTransform prt = panelStatusText.GetComponent<RectTransform>();
+                if (prt != null)
+                {
+                    prt.anchoredPosition = new Vector2(0f, -390f);
+                    prt.sizeDelta = new Vector2(900f, 60f);
+                }
+                panelStatusText.alignment = TextAlignmentOptions.Center;
+                panelStatusText.text = "Enter Room Code to join";
             }
 
             // Auto-wire buttons inside join panel
