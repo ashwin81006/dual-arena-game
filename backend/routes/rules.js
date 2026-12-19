@@ -3,10 +3,10 @@ const router = express.Router();
 const db = require("../db");
 
 
-router.get("/:type", (req, res) => {
-    const type = req.params.type;
+router.get("/rules", (req, res) => {
 
-    db.query("CALL GetRules(?)", [type], (err, result) => {
+
+    db.query("CALL GetRules()", (err, result) => {
         if (err) {
             console.log(err);
             return res.send([]);

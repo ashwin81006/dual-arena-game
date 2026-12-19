@@ -129,12 +129,13 @@ public class RoundManager : MonoBehaviour
             int mapIndex = Mathf.Clamp(GameData.selectedMap, 0, maps.Length - 1);
             backgroundRenderer.sprite = maps[mapIndex];
 
-            // Ensure background is detached from UI Canvas so it renders in 2D World Space
+            // Ensure background renders in 2D World Space without tiling
+            backgroundRenderer.drawMode = SpriteDrawMode.Simple;
             backgroundRenderer.transform.SetParent(null);
-            backgroundRenderer.transform.position = new Vector3(0, 0, 5f);
             backgroundRenderer.sortingOrder = -10;
 
-            // Dynamically scale sprite to completely cover the camera view on any screen aspect ratio (mobile / PC)
+            float finalScale = 1.2f;
+            float yOffset = 0.35f;
             Camera cam = Camera.main;
             if (cam != null && cam.orthographic && backgroundRenderer.sprite != null)
             {
@@ -149,13 +150,13 @@ public class RoundManager : MonoBehaviour
                     float scaleX = camWidth / spriteWidth;
                     float scaleY = camHeight / spriteHeight;
                     float fillScale = Mathf.Max(scaleX, scaleY);
-                    backgroundRenderer.transform.localScale = new Vector3(fillScale, fillScale, 1f);
+                    // Scale 16% beyond full-screen and shift slightly up so the baked-in top title bar is cropped out on every map
+                    finalScale = fillScale * 1.16f;
+                    yOffset = (camHeight * 0.16f) * 0.22f;
                 }
             }
-            else
-            {
-                backgroundRenderer.transform.localScale = new Vector3(2.5f, 2.9f, 1f);
-            }
+            backgroundRenderer.transform.position = new Vector3(0f, yOffset, 5f);
+            backgroundRenderer.transform.localScale = new Vector3(finalScale, finalScale, 1f);
         }
     }
 

@@ -65,9 +65,14 @@ public class LoginManager : MonoBehaviour
             }
         }
 
-        if (p1UsernameInput != null && PlayerPrefs.HasKey("LastUsername"))
+        if (PlayerPrefs.HasKey("LastUsername"))
         {
-            p1UsernameInput.text = PlayerPrefs.GetString("LastUsername");
+            PlayerPrefs.DeleteKey("LastUsername");
+            PlayerPrefs.Save();
+        }
+        if (p1UsernameInput != null)
+        {
+            p1UsernameInput.text = "";
         }
     }
 
@@ -218,10 +223,6 @@ public class LoginManager : MonoBehaviour
             GameData.myUsername = username;
             GameData.player1Name = username;
             // Token is stored by APIManager.Login into GameData.currentUserToken automatically
-
-            PlayerPrefs.SetString("LastUsername", username);
-            PlayerPrefs.Save();
-
             p1Status.text = "Login successful! Entering game...";
             p1Status.color = Color.green;
             p1Password.text = "";

@@ -25,9 +25,9 @@ public class HowToPlay : MonoBehaviour
     public TextMeshProUGUI rightText;
     public TextMeshProUGUI rulesText;
     public GameObject BackBtn;
-    public GameObject b1;
-    public GameObject b2;
-    public GameObject b3;
+
+
+
 
     public void OpenPanel()
     {
@@ -37,15 +37,15 @@ public class HowToPlay : MonoBehaviour
 
     public void ClosePanel()
     {
-        SceneManager.LoadScene("MainMenu");
+        panel.SetActive(false);
     }
 
     IEnumerator LoadRules(string type)
     {
         panel.SetActive(true);
-        b1.SetActive(false);
-        b2.SetActive(false);
-        b3.SetActive(false);
+
+
+
         BackBtn.SetActive(true);
 
         leftText.gameObject.SetActive(true);
@@ -69,9 +69,9 @@ public class HowToPlay : MonoBehaviour
     {
         rrule.text = "Rules";
         rulesText.text = "Rules";
-        b1.SetActive(true);
-        b2.SetActive(true);
-        b3.SetActive(true);
+
+
+
         BackBtn.SetActive(false);
         panel.SetActive(false);
 

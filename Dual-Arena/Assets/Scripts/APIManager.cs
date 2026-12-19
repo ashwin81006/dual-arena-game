@@ -231,7 +231,7 @@ public class APIManager : MonoBehaviour
 
     public IEnumerator GetRules(string type)
     {
-        UnityWebRequest www = UnityWebRequest.Get(baseURL + "/rules/" + type);
+        UnityWebRequest www = UnityWebRequest.Get(baseURL + "/rules/rules");
         yield return www.SendWebRequest();
 
         if (www.result == UnityWebRequest.Result.Success)

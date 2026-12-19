@@ -1,6 +1,8 @@
 const express = require("express");
 const cors = require("cors");
 const os = require("os");
+const swaggerUi = require("swagger-ui-express");
+const swaggerSpec = require("./swagger");
 require("dotenv").config();
 
 const app = express();
@@ -8,6 +10,10 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
+
+// Swagger Docs
+app.use("/swagger", swaggerUi.serve, swaggerUi.setup(swaggerSpec));
+app.get("/swagger.json", (req, res) => res.json(swaggerSpec));
 
 // Routes
 app.use("/auth", require("./routes/auth"));
