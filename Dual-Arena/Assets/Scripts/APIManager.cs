@@ -231,7 +231,7 @@ public class APIManager : MonoBehaviour
 
     public IEnumerator GetRules(string type)
     {
-        UnityWebRequest www = UnityWebRequest.Get(baseURL + "/rules/rules");
+        UnityWebRequest www = UnityWebRequest.Get(baseURL + "/rules/" + type);
         yield return www.SendWebRequest();
 
         if (www.result == UnityWebRequest.Result.Success)
@@ -246,13 +246,12 @@ public class APIManager : MonoBehaviour
 
     public IEnumerator GetMostUsedMove(string username)
     {
-        UnityWebRequest www = UnityWebRequest.Get(baseURL + "/stats/mostUsedMove/" + username);
+        UnityWebRequest www = UnityWebRequest.Get(baseURL + "/stats/mostUsedMove/" + UnityWebRequest.EscapeURL(username));
         yield return www.SendWebRequest();
 
-        if (www.result == UnityWebRequest.Result.Success)
-        {
-            lastMoveJSON = www.downloadHandler.text;
-        }
+        lastMoveJSON = (www.result == UnityWebRequest.Result.Success && !string.IsNullOrEmpty(www.downloadHandler.text))
+            ? www.downloadHandler.text
+            : "[]";
     }
 
     public IEnumerator SaveMatchWithRounds(string p1, string p2, string winner, int mapId, List<RoundDataSend> rounds)
@@ -341,13 +340,12 @@ public class APIManager : MonoBehaviour
 
     public IEnumerator GetPlayerStats(string username)
     {
-        UnityWebRequest www = UnityWebRequest.Get(baseURL + "/stats/playerStats/" + username);
+        UnityWebRequest www = UnityWebRequest.Get(baseURL + "/stats/playerStats/" + UnityWebRequest.EscapeURL(username));
         yield return www.SendWebRequest();
 
-        if (www.result == UnityWebRequest.Result.Success)
-        {
-            lastPlayerStatsJSON = www.downloadHandler.text;
-        }
+        lastPlayerStatsJSON = (www.result == UnityWebRequest.Result.Success && !string.IsNullOrEmpty(www.downloadHandler.text))
+            ? www.downloadHandler.text
+            : "[]";
     }
 
     public IEnumerator GetTopPlayers()
@@ -355,10 +353,9 @@ public class APIManager : MonoBehaviour
         UnityWebRequest www = UnityWebRequest.Get(baseURL + "/stats/topPlayers");
         yield return www.SendWebRequest();
 
-        if (www.result == UnityWebRequest.Result.Success)
-        {
-            topPlayersJSON = www.downloadHandler.text;
-        }
+        topPlayersJSON = (www.result == UnityWebRequest.Result.Success && !string.IsNullOrEmpty(www.downloadHandler.text))
+            ? www.downloadHandler.text
+            : "[]";
     }
 
     public IEnumerator GetMatchHistory()
@@ -366,10 +363,9 @@ public class APIManager : MonoBehaviour
         UnityWebRequest www = UnityWebRequest.Get(baseURL + "/stats/matchHistory");
         yield return www.SendWebRequest();
 
-        if (www.result == UnityWebRequest.Result.Success)
-        {
-            matchHistoryJSON = www.downloadHandler.text;
-        }
+        matchHistoryJSON = (www.result == UnityWebRequest.Result.Success && !string.IsNullOrEmpty(www.downloadHandler.text))
+            ? www.downloadHandler.text
+            : "[]";
     }
 
     public IEnumerator GetUsers()
@@ -417,10 +413,9 @@ public class APIManager : MonoBehaviour
         UnityWebRequest www = UnityWebRequest.Get(baseURL + "/stats/mostPlayedMap");
         yield return www.SendWebRequest();
 
-        if (www.result == UnityWebRequest.Result.Success)
-        {
-            mostPlayedMapJSON = www.downloadHandler.text;
-        }
+        mostPlayedMapJSON = (www.result == UnityWebRequest.Result.Success && !string.IsNullOrEmpty(www.downloadHandler.text))
+            ? www.downloadHandler.text
+            : "[]";
     }
 
     public IEnumerator GetWinRate()
@@ -428,9 +423,8 @@ public class APIManager : MonoBehaviour
         UnityWebRequest www = UnityWebRequest.Get(baseURL + "/stats/winRate");
         yield return www.SendWebRequest();
 
-        if (www.result == UnityWebRequest.Result.Success)
-        {
-            winRateJSON = www.downloadHandler.text;
-        }
+        winRateJSON = (www.result == UnityWebRequest.Result.Success && !string.IsNullOrEmpty(www.downloadHandler.text))
+            ? www.downloadHandler.text
+            : "[]";
     }
 }

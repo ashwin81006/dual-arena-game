@@ -60,8 +60,11 @@ public class MoveSelectionManager : MonoBehaviour
         {
             yield return new WaitForSeconds(0.5f);
 
-            if (string.IsNullOrEmpty(GameData.currentRoomCode))
+            if (string.IsNullOrEmpty(GameData.currentRoomCode) || (roundManager != null && roundManager.IsMatchEnded))
+            {
+                if (roundManager != null && roundManager.IsMatchEnded) yield break;
                 continue;
+            }
 
             bool matchFinished = false;
 
@@ -69,18 +72,24 @@ public class MoveSelectionManager : MonoBehaviour
             {
                 if (res != null && res.success)
                 {
-                    // Check if match ended by disconnect
+                    if (roundManager != null && roundManager.IsMatchEnded)
+                    {
+                        matchFinished = true;
+                        return;
+                    }
+
+                    // Check if match ended by opponent quitting / disconnecting
                     if (res.status == "finished" && !string.IsNullOrEmpty(res.disconnectedUser))
                     {
                         matchFinished = true;
                         if (statusText != null)
                         {
-                            statusText.text = res.disconnectedUser + " disconnected!\n<color=green>" + res.winner + " wins by default!</color>";
+                            statusText.text = res.disconnectedUser + " left the match!\n<color=green>" + res.winner + " wins by default!</color>";
                         }
                         if (roundManager != null)
                         {
                             roundManager.SetButtons(false);
-                            roundManager.ShowResult(res.winner, res.disconnectedUser + " Disconnected");
+                            roundManager.ShowResult(res.winner, res.disconnectedUser + " Left Match");
                         }
                         return;
                     }
@@ -137,7 +146,7 @@ public class MoveSelectionManager : MonoBehaviour
 
     void RegisterMove(int move)
     {
-        if (simulationRunning || movesSubmitted)
+        if (simulationRunning || movesSubmitted || (roundManager != null && roundManager.IsMatchEnded))
             return;
 
         myMoves.Add(move);

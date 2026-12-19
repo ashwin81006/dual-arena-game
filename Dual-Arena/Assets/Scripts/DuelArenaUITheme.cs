@@ -181,14 +181,14 @@ public static class DuelArenaUITheme
                 RectTransform rt = btn.GetComponent<RectTransform>();
                 if (rt != null && rt.localScale.x > 0.1f && rt.localScale.y > 0.1f)
                 {
-                    float minWidthForText = Mathf.Clamp(label.Trim().Length * 18f + 72f, 240f, 560f);
+                    float minWidthForText = Mathf.Clamp(label.Trim().Length * 18f + 72f, 160f, 560f);
                     if (rt.sizeDelta.x < minWidthForText)
                     {
                         rt.sizeDelta = new Vector2(minWidthForText, rt.sizeDelta.y);
                     }
-                    if (rt.sizeDelta.y < 74f)
+                    if (rt.sizeDelta.y < 54f)
                     {
-                        rt.sizeDelta = new Vector2(rt.sizeDelta.x, 74f);
+                        rt.sizeDelta = new Vector2(rt.sizeDelta.x, 58f);
                     }
                 }
             }

@@ -1,8 +1,7 @@
 using UnityEngine;
+using UnityEngine.UI;
 using TMPro;
 using System.Collections;
-using System.Collections.Generic;
-using Unity.VectorGraphics;
 using UnityEngine.SceneManagement;
 
 #region DATA CLASSES
@@ -51,32 +50,127 @@ public class PlayerStatsUI : MonoBehaviour
 
     void Start()
     {
-        statsPanel.SetActive(false);
-
-        // If user is already logged in with a token, auto-load their stats immediately
-        if (!string.IsNullOrEmpty(GameData.currentUser) && !string.IsNullOrEmpty(GameData.currentUserToken))
+        if (api == null)
         {
-            if (statusText != null) statusText.text = "Loading stats for " + GameData.currentUser + "...";
-            StartCoroutine(LoadUsernames());
-            StartCoroutine(FetchStatsWithoutLogin());
+            api = FindFirstObjectByType<APIManager>();
+        }
+
+        SetupProfilePanelLayout();
+        DuelArenaUITheme.ApplyThemeToActiveScene();
+
+        // Player is already logged in — skip redundant login/password controls and display their profile directly
+        if (!string.IsNullOrEmpty(GameData.currentUser))
+        {
+            HideObsoleteLoginControls();
+            if (statsPanel != null) statsPanel.SetActive(true);
+            if (statsText != null) statsText.text = "<b>PLAYER PROFILE</b>\n\nLoading stats for " + GameData.currentUser + "...";
+            StartCoroutine(FetchPlayerProfileRoutine(GameData.currentUser));
             return;
         }
 
+        if (statsPanel != null) statsPanel.SetActive(false);
         StartCoroutine(LoadUsernames());
     }
+
+    void SetupProfilePanelLayout()
+    {
+        if (statsPanel != null)
+        {
+            RectTransform prt = statsPanel.GetComponent<RectTransform>();
+            if (prt != null)
+            {
+                prt.localScale = Vector3.one;
+                prt.anchorMin = Vector2.zero;
+                prt.anchorMax = Vector2.one;
+                prt.offsetMin = Vector2.zero;
+                prt.offsetMax = Vector2.zero;
+            }
+
+            Image pImg = statsPanel.GetComponent<Image>();
+            if (pImg != null) pImg.color = new Color(0.05f, 0.06f, 0.09f, 0.96f);
+
+            // Center a Back button at the bottom of statsPanel
+            foreach (Button btn in statsPanel.GetComponentsInChildren<Button>(true))
+            {
+                RectTransform brt = btn.GetComponent<RectTransform>();
+                if (brt != null)
+                {
+                    brt.localScale = Vector3.one;
+                    brt.anchorMin = new Vector2(0.5f, 0.5f);
+                    brt.anchorMax = new Vector2(0.5f, 0.5f);
+                    brt.pivot = new Vector2(0.5f, 0.5f);
+                    brt.anchoredPosition = new Vector2(0f, -350f);
+                    brt.sizeDelta = new Vector2(320f, 74f);
+                }
+
+                // Ensure Back inside statsPanel navigates back to PreStat when logged in directly
+                if (!string.IsNullOrEmpty(GameData.currentUser))
+                {
+                    btn.onClick.RemoveAllListeners();
+                    btn.onClick.AddListener(bak1);
+                }
+            }
+        }
+
+        if (statsText != null)
+        {
+            RectTransform srt = statsText.GetComponent<RectTransform>();
+            if (srt != null)
+            {
+                srt.localScale = Vector3.one;
+                srt.anchorMin = new Vector2(0.5f, 0.5f);
+                srt.anchorMax = new Vector2(0.5f, 0.5f);
+                srt.pivot = new Vector2(0.5f, 0.5f);
+                srt.anchoredPosition = new Vector2(0f, 40f);
+                srt.sizeDelta = new Vector2(900f, 520f);
+            }
+            statsText.enableAutoSizing = false;
+            statsText.fontSize = 36f;
+            statsText.fontStyle = FontStyles.Normal;
+            statsText.alignment = TextAlignmentOptions.Center;
+            statsText.color = Color.white;
+            statsText.lineSpacing = 14f;
+        }
+    }
+
+    void HideObsoleteLoginControls()
+    {
+        if (usernameDropdown != null) usernameDropdown.gameObject.SetActive(false);
+        if (passwordInput != null) passwordInput.gameObject.SetActive(false);
+        if (statusText != null) statusText.gameObject.SetActive(false);
+
+        Canvas canvas = FindFirstObjectByType<Canvas>();
+        if (canvas == null) return;
+
+        foreach (Transform child in canvas.transform)
+        {
+            if (statsPanel != null && child.gameObject == statsPanel) continue;
+            string n = child.gameObject.name.ToLowerInvariant();
+            if (n.Contains("bg") || n.Contains("overlay")) continue;
+            child.gameObject.SetActive(false);
+        }
+    }
+
     public void bak()
     {
-        statsPanel.SetActive(false);
-        passwordInput.text = "";
+        if (!string.IsNullOrEmpty(GameData.currentUser))
+        {
+            bak1();
+            return;
+        }
+        if (statsPanel != null) statsPanel.SetActive(false);
+        if (passwordInput != null) passwordInput.text = "";
     }
 
     public void bak1()
     {
         SceneManager.LoadScene("PreStat");
     }
+
     IEnumerator LoadUsernames()
     {
         yield return StartCoroutine(api.GetUsers());
+        if (usernameDropdown == null) yield break;
 
         usernameDropdown.ClearOptions();
         usernameDropdown.AddOptions(api.fetchedUsers);
@@ -90,203 +184,116 @@ public class PlayerStatsUI : MonoBehaviour
 
     public void LoginAndShowStats()
     {
-        // If user is already logged in and we have a token, bypass password entry
-        if (!string.IsNullOrEmpty(GameData.currentUser) && !string.IsNullOrEmpty(GameData.currentUserToken))
+        if (!string.IsNullOrEmpty(GameData.currentUser))
         {
-            statusText.text = "Auto-login using saved token";
-            // Directly fetch stats without prompting for password
-            StartCoroutine(FetchStatsWithoutLogin());
+            StartCoroutine(FetchPlayerProfileRoutine(GameData.currentUser));
             return;
         }
-        // Otherwise, proceed with normal login flow
         StartCoroutine(LoginThenFetch());
     }
 
-    // Helper coroutine to fetch stats when token is already available
-    private IEnumerator FetchStatsWithoutLogin()
+    IEnumerator FetchPlayerProfileRoutine(string username)
     {
-        string username = GameData.currentUser;
-        // Assume token is already set in APIManager
         yield return StartCoroutine(api.GetPlayerStats(username));
         yield return StartCoroutine(api.GetMostUsedMove(username));
         yield return StartCoroutine(api.GetWinRate());
-        // Directly populate UI similar to LoginThenFetch after successful login
-        // Reuse existing logic by calling a private method
+
         PopulateStatsFromAPI(username);
-        yield break;
     }
 
-    // Extracted common UI population logic
-    private void PopulateStatsFromAPI(string username)
+    void PopulateStatsFromAPI(string username)
     {
-        // The following code mirrors the latter part of LoginThenFetch after successful login
-        float actualWinRate = 0f;
+        string json = api.lastPlayerStatsJSON;
+        if (string.IsNullOrEmpty(json) || json == "[]")
+        {
+            if (statsText != null) statsText.text = "<b>PLAYER PROFILE</b>\n\nNo stats found for " + username + ".";
+            if (statusText != null) statusText.text = "No stats found!";
+            return;
+        }
+
+        PlayerStatsWrapper wrapper = JsonUtility.FromJson<PlayerStatsWrapper>("{\"array\":" + json + "}");
+        if (wrapper == null || wrapper.array == null || wrapper.array.Length == 0)
+        {
+            if (statsText != null) statsText.text = "<b>PLAYER PROFILE</b>\n\nNo stats available.";
+            if (statusText != null) statusText.text = "No stats available!";
+            return;
+        }
+
+        PlayerStats p = wrapper.array[0];
+
+        float actualWinRate = p.TotalMatches > 0 ? (p.Wins * 100f / p.TotalMatches) : 0f;
         if (!string.IsNullOrEmpty(api.winRateJSON) && api.winRateJSON != "[]")
         {
             WinRateData[] winRates = JsonHelper.FromJson<WinRateData>(api.winRateJSON);
-            foreach (var w in winRates)
+            if (winRates != null)
             {
-                if (w.Username == username)
+                foreach (var w in winRates)
                 {
-                    actualWinRate = w.WinRate;
-                    break;
+                    if (w.Username == username)
+                    {
+                        actualWinRate = w.WinRate;
+                        break;
+                    }
                 }
             }
         }
 
-        string json = api.lastPlayerStatsJSON;
-        if (string.IsNullOrEmpty(json) || json == "[]")
-        {
-            statusText.text = "No stats found!";
-            return;
-        }
-        PlayerStatsWrapper wrapper = JsonUtility.FromJson<PlayerStatsWrapper>("{\"array\":" + json + "}");
-        if (wrapper.array == null || wrapper.array.Length == 0)
-        {
-            statusText.text = "No stats available!";
-            return;
-        }
-        PlayerStats p = wrapper.array[0];
-        string moveText = "N/A";
+        string moveText = "No moves recorded";
         if (!string.IsNullOrEmpty(api.lastMoveJSON) && api.lastMoveJSON != "[]")
         {
             MoveWrapper moveWrapper = JsonUtility.FromJson<MoveWrapper>("{\"array\":" + api.lastMoveJSON + "}");
-            if (moveWrapper.array != null && moveWrapper.array.Length > 0)
+            if (moveWrapper != null && moveWrapper.array != null && moveWrapper.array.Length > 0)
             {
-                moveText = moveWrapper.array[0].MoveType + " (" + moveWrapper.array[0].UsageCount + ")";
+                moveText = moveWrapper.array[0].MoveType + " (" + moveWrapper.array[0].UsageCount + "x)";
             }
         }
+
         string rank = "Beginner";
-        if (actualWinRate >= 70) rank = "Pro Player";
-        else if (actualWinRate >= 50) rank = "Intermediate";
+        if (actualWinRate >= 70f && p.TotalMatches > 0) rank = "Pro Player";
+        else if (actualWinRate >= 50f && p.TotalMatches > 0) rank = "Intermediate";
 
-        if (actualWinRate >= 70) statsText.color = Color.green;
-        else if (actualWinRate >= 50) statsText.color = Color.yellow;
-        else statsText.color = Color.red;
+        if (statsText != null)
+        {
+            statsText.color = Color.white;
+            statsText.text =
+                "<b>PLAYER PROFILE</b>\n\n" +
+                "<b>Username:</b>  " + p.Username + "\n" +
+                "<b>Matches Played:</b>  " + p.TotalMatches + "\n" +
+                "<b>Wins:</b>  " + p.Wins + "    |    <b>Losses:</b>  " + p.Losses + "\n" +
+                "<b>Win Rate:</b>  " + actualWinRate.ToString("0.0") + "%\n" +
+                "<b>Favorite Move:</b>  " + moveText + "\n\n" +
+                "<b>Rank:</b>  " + rank;
+        }
 
-        statsText.text =
-            "PLAYER PROFILE\n\n" +
-            "Username   : " + p.Username + "\n" +
-            "Matches    : " + p.TotalMatches + "\n" +
-            "Wins       : " + p.Wins + "\n" +
-            "Losses     : " + p.Losses + "\n" +
-            "Win Rate   : " + actualWinRate.ToString("F1") + "%\n" +
-            "Most Move  : " + moveText + "\n\n" +
-            "Rank       : " + rank;
-        statsPanel.SetActive(true);
+        if (statsPanel != null) statsPanel.SetActive(true);
     }
 
     IEnumerator LoginThenFetch()
     {
-        string username = usernameDropdown.options[usernameDropdown.value].text;
-        string password = passwordInput.text;
-
-        if (password == "")
+        if (usernameDropdown == null || usernameDropdown.options.Count == 0)
         {
-            statusText.text = "Enter password!";
+            if (statusText != null) statusText.text = "No users available.";
             yield break;
         }
 
-        
+        string username = usernameDropdown.options[usernameDropdown.value].text;
+        string password = passwordInput != null ? passwordInput.text : "";
+
+        if (string.IsNullOrEmpty(password))
+        {
+            if (statusText != null) statusText.text = "Enter password!";
+            yield break;
+        }
+
         yield return StartCoroutine(api.Login(username, password));
 
         if (!api.lastLoginSuccess)
         {
-            statusText.text = "Wrong password";
+            if (statusText != null) statusText.text = "Wrong password";
             yield break;
         }
 
-        statusText.text = "Login Success";
-
-        
-        yield return StartCoroutine(api.GetPlayerStats(username));
-        yield return StartCoroutine(api.GetMostUsedMove(username));
-        yield return StartCoroutine(api.GetWinRate());
-
-        Debug.Log("WINRATE JSON: " + api.winRateJSON);
-        
-        float actualWinRate = 0f;
-
-        if (!string.IsNullOrEmpty(api.winRateJSON) && api.winRateJSON != "[]")
-        {
-            WinRateData[] winRates = JsonHelper.FromJson<WinRateData>(api.winRateJSON);
-
-            foreach (var w in winRates)
-            {
-                if (w.Username == username)
-                {
-                    actualWinRate = w.WinRate;
-                    break;
-                }
-            }
-        }
-
-        
-        string json = api.lastPlayerStatsJSON;
-
-        Debug.Log("RAW JSON: " + json);
-
-        if (string.IsNullOrEmpty(json) || json == "[]")
-        {
-            statusText.text = "No stats found!";
-            yield break;
-        }
-
-        PlayerStatsWrapper wrapper = JsonUtility.FromJson<PlayerStatsWrapper>(
-            "{\"array\":" + json + "}"
-        );
-
-        if (wrapper.array == null || wrapper.array.Length == 0)
-        {
-            statusText.text = "No stats available!";
-            yield break;
-        }
-
-        PlayerStats p = wrapper.array[0];
-
-        
-        string moveJson = api.lastMoveJSON;
-        Debug.Log("MOVE JSON: " + moveJson);
-
-        string moveText = "N/A";
-
-        if (!string.IsNullOrEmpty(moveJson) && moveJson != "[]")
-        {
-            MoveWrapper moveWrapper = JsonUtility.FromJson<MoveWrapper>(
-                "{\"array\":" + moveJson + "}"
-            );
-
-            if (moveWrapper.array != null && moveWrapper.array.Length > 0)
-            {
-                moveText = moveWrapper.array[0].MoveType +
-                           " (" + moveWrapper.array[0].UsageCount + ")";
-            }
-        }
-
-        
-        string rank = "Beginner";
-        if (actualWinRate >= 70) rank = "Pro Player";
-        else if (actualWinRate >= 50) rank = "Intermediate";
-
-        
-        if (actualWinRate >= 70)
-            statsText.color = Color.green;
-        else if (actualWinRate >= 50)
-            statsText.color = Color.yellow;
-        else
-            statsText.color = Color.red;
-
-        
-        statsText.text =
-            "PLAYER PROFILE\n\n" +
-            "Username   : " + p.Username + "\n" +
-            "Matches    : " + p.TotalMatches + "\n" +
-            "Wins       : " + p.Wins + "\n" +
-            "Losses     : " + p.Losses + "\n" +
-            "Win Rate   : " + actualWinRate.ToString("F1") + "%\n" +
-            "Most Move  : " + moveText + "\n\n" +
-            "Rank       : " + rank;
-
-        statsPanel.SetActive(true);
+        if (statusText != null) statusText.text = "Login Success";
+        yield return StartCoroutine(FetchPlayerProfileRoutine(username));
     }
 }

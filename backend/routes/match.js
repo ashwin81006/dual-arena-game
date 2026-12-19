@@ -78,7 +78,7 @@ router.post("/saveMatch", (req, res) => {
                         WHERE MapID = ?
                     `;
 
-                    db.query(updateMap, [wID, p1ID, wID, p2ID, mapId]);
+                    db.query(updateMap, [wID, p1ID, wID, p2ID, fixedMapId]);
 
                     // 4. Update PlayerStats (ONLY ONCE)
                     const updatePlayerStats = `

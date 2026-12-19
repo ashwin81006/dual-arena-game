@@ -71,29 +71,44 @@ public class RoundManager : MonoBehaviour
 
     public int roundNumber = 1;
 
+    private bool resultShown = false;
+    public bool IsMatchEnded => resultShown;
+
+    private GameObject quitButtonObj;
+    private GameObject quitConfirmPanel;
+    private TextMeshProUGUI quitConfirmText;
+    private Button confirmQuitBtn;
+
     public void PlayAgain()
     {
-        SceneManager.LoadScene(SceneManager.GetActiveScene().name);
+        // Play Again removed per design — go back to 1v1 Menu instead
+        GoTo1v1Menu();
     }
 
     public void GoToMainMenu()
     {
-        StartCoroutine(LeaveAndGoToMainMenu());
+        StartCoroutine(LeaveAndLoadScene("MainMenu"));
     }
 
-    IEnumerator LeaveAndGoToMainMenu()
+    public void GoTo1v1Menu()
     {
-        if (api != null && !string.IsNullOrEmpty(GameData.currentRoomCode) && !string.IsNullOrEmpty(GameData.currentUser))
-        {
-            yield return StartCoroutine(api.LeaveOnlineRoom(GameData.currentRoomCode, GameData.currentUser));
-        }
-        GameData.currentRoomCode = "";
-        SceneManager.LoadScene("MainMenu");
+        StartCoroutine(LeaveAndLoadScene("1v1Room"));
     }
 
     public void GoToMap()
     {
-        SceneManager.LoadScene("MapSelection");
+        GoTo1v1Menu();
+    }
+
+    IEnumerator LeaveAndLoadScene(string sceneName)
+    {
+        string uname = !string.IsNullOrEmpty(GameData.currentUser) ? GameData.currentUser : GameData.myUsername;
+        if (api != null && !string.IsNullOrEmpty(GameData.currentRoomCode) && !string.IsNullOrEmpty(uname))
+        {
+            yield return StartCoroutine(api.LeaveOnlineRoom(GameData.currentRoomCode, uname));
+        }
+        GameData.currentRoomCode = "";
+        SceneManager.LoadScene(sceneName);
     }
 
     void Start()
@@ -108,10 +123,13 @@ public class RoundManager : MonoBehaviour
             }
         }
 
-        player1NameText.text = GameData.player1Name;
-        player2NameText.text = GameData.player2Name;
+        if (player1NameText != null) player1NameText.text = GameData.player1Name;
+        if (player2NameText != null) player2NameText.text = GameData.player2Name;
 
         UpdateMapBackground();
+        SetupEndScreenUI();
+        CreateQuitUI();
+        DuelArenaUITheme.ApplyThemeToActiveScene();
 
         if (p1Transform != null) p1StartPos = p1Transform.position;
         if (p2Transform != null) p2StartPos = p2Transform.position;
@@ -120,6 +138,287 @@ public class RoundManager : MonoBehaviour
         if (p2Shield != null) p2Shield.SetActive(false);
 
         UpdateHPUI();
+    }
+
+    void Update()
+    {
+        if (Input.GetKeyDown(KeyCode.Escape) && !resultShown && quitConfirmPanel != null)
+        {
+            if (quitConfirmPanel.activeSelf)
+                CloseQuitConfirm();
+            else
+                OnQuitButtonClicked();
+        }
+    }
+
+    void SetupEndScreenUI()
+    {
+        // Never show Play Again or Next Match
+        if (playAgainButton != null) playAgainButton.SetActive(false);
+        if (nextMatchButton != null) nextMatchButton.SetActive(false);
+
+        if (resultText != null)
+        {
+            RectTransform rt = resultText.GetComponent<RectTransform>();
+            if (rt != null)
+            {
+                rt.localScale = Vector3.one;
+                rt.anchorMin = new Vector2(0.5f, 0.5f);
+                rt.anchorMax = new Vector2(0.5f, 0.5f);
+                rt.pivot = new Vector2(0.5f, 0.5f);
+                rt.anchoredPosition = new Vector2(0f, 150f);
+                rt.sizeDelta = new Vector2(1000f, 150f);
+            }
+            resultText.alignment = TextAlignmentOptions.Center;
+            resultText.enableAutoSizing = true;
+            resultText.fontSizeMin = 30;
+            resultText.fontSizeMax = 64;
+            resultText.fontStyle = FontStyles.Bold;
+            resultText.color = Color.white;
+        }
+
+        if (statsText != null)
+        {
+            RectTransform rt = statsText.GetComponent<RectTransform>();
+            if (rt != null)
+            {
+                rt.localScale = Vector3.one;
+                rt.anchorMin = new Vector2(0.5f, 0.5f);
+                rt.anchorMax = new Vector2(0.5f, 0.5f);
+                rt.pivot = new Vector2(0.5f, 0.5f);
+                rt.anchoredPosition = new Vector2(0f, 0f);
+                rt.sizeDelta = new Vector2(800f, 160f);
+            }
+            statsText.alignment = TextAlignmentOptions.Center;
+            statsText.enableAutoSizing = true;
+            statsText.fontSizeMin = 24;
+            statsText.fontSizeMax = 38;
+            statsText.color = Color.white;
+        }
+
+        if (mainMenuButton != null)
+        {
+            RectTransform rt = mainMenuButton.GetComponent<RectTransform>();
+            if (rt != null)
+            {
+                rt.localScale = Vector3.one;
+                rt.anchorMin = new Vector2(0.5f, 0.5f);
+                rt.anchorMax = new Vector2(0.5f, 0.5f);
+                rt.pivot = new Vector2(0.5f, 0.5f);
+                rt.anchoredPosition = new Vector2(-210f, -190f);
+                rt.sizeDelta = new Vector2(340f, 74f);
+            }
+            TextMeshProUGUI lbl = mainMenuButton.GetComponentInChildren<TextMeshProUGUI>(true);
+            if (lbl != null) lbl.text = "Main Menu";
+
+            Button btn = mainMenuButton.GetComponent<Button>();
+            if (btn != null)
+            {
+                btn.onClick.RemoveAllListeners();
+                btn.onClick.AddListener(GoToMainMenu);
+            }
+        }
+
+        if (MapSelectButton != null)
+        {
+            RectTransform rt = MapSelectButton.GetComponent<RectTransform>();
+            if (rt != null)
+            {
+                rt.localScale = Vector3.one;
+                rt.anchorMin = new Vector2(0.5f, 0.5f);
+                rt.anchorMax = new Vector2(0.5f, 0.5f);
+                rt.pivot = new Vector2(0.5f, 0.5f);
+                rt.anchoredPosition = new Vector2(210f, -190f);
+                rt.sizeDelta = new Vector2(340f, 74f);
+            }
+            TextMeshProUGUI lbl = MapSelectButton.GetComponentInChildren<TextMeshProUGUI>(true);
+            if (lbl != null) lbl.text = "1v1 Menu";
+
+            Button btn = MapSelectButton.GetComponent<Button>();
+            if (btn != null)
+            {
+                btn.onClick.RemoveAllListeners();
+                btn.onClick.AddListener(GoTo1v1Menu);
+            }
+        }
+    }
+
+    void CreateQuitUI()
+    {
+        Canvas canvas = FindFirstObjectByType<Canvas>();
+        if (canvas == null) return;
+
+        // 1. Top-center Quit button
+        quitButtonObj = new GameObject("QuitMatchBtn");
+        quitButtonObj.transform.SetParent(canvas.transform, false);
+        // Place behind resultPanel so game-over covers it cleanly
+        if (resultPanel != null)
+        {
+            quitButtonObj.transform.SetSiblingIndex(resultPanel.transform.GetSiblingIndex());
+        }
+
+        RectTransform qrt = quitButtonObj.AddComponent<RectTransform>();
+        qrt.anchorMin = new Vector2(0.5f, 0.5f);
+        qrt.anchorMax = new Vector2(0.5f, 0.5f);
+        qrt.pivot = new Vector2(0.5f, 0.5f);
+        qrt.anchoredPosition = new Vector2(0f, 470f);
+        qrt.sizeDelta = new Vector2(170f, 56f);
+
+        Image qImg = quitButtonObj.AddComponent<Image>();
+        qImg.color = Color.white;
+        Button qBtn = quitButtonObj.AddComponent<Button>();
+        qBtn.targetGraphic = qImg;
+        qBtn.onClick.AddListener(OnQuitButtonClicked);
+
+        GameObject qTxtObj = new GameObject("Text (TMP)");
+        qTxtObj.transform.SetParent(quitButtonObj.transform, false);
+        RectTransform qtrt = qTxtObj.AddComponent<RectTransform>();
+        qtrt.anchorMin = Vector2.zero;
+        qtrt.anchorMax = Vector2.one;
+        qtrt.offsetMin = Vector2.zero;
+        qtrt.offsetMax = Vector2.zero;
+        TextMeshProUGUI qTmp = qTxtObj.AddComponent<TextMeshProUGUI>();
+        qTmp.text = "Quit";
+        qTmp.color = Color.black;
+        qTmp.alignment = TextAlignmentOptions.Center;
+
+        // 2. Full-screen Quit Confirmation Modal
+        quitConfirmPanel = new GameObject("QuitConfirmPanel");
+        quitConfirmPanel.transform.SetParent(canvas.transform, false);
+        if (resultPanel != null)
+        {
+            quitConfirmPanel.transform.SetSiblingIndex(resultPanel.transform.GetSiblingIndex());
+        }
+
+        RectTransform prt = quitConfirmPanel.AddComponent<RectTransform>();
+        prt.anchorMin = Vector2.zero;
+        prt.anchorMax = Vector2.one;
+        prt.offsetMin = Vector2.zero;
+        prt.offsetMax = Vector2.zero;
+
+        Image pImg = quitConfirmPanel.AddComponent<Image>();
+        pImg.color = new Color(0f, 0f, 0f, 0.85f);
+
+        // Centered Dialog Box
+        GameObject box = new GameObject("ConfirmBox");
+        box.transform.SetParent(quitConfirmPanel.transform, false);
+        RectTransform brt = box.AddComponent<RectTransform>();
+        brt.anchorMin = new Vector2(0.5f, 0.5f);
+        brt.anchorMax = new Vector2(0.5f, 0.5f);
+        brt.pivot = new Vector2(0.5f, 0.5f);
+        brt.anchoredPosition = Vector2.zero;
+        brt.sizeDelta = new Vector2(720f, 340f);
+
+        Image boxImg = box.AddComponent<Image>();
+        boxImg.color = new Color(0.08f, 0.09f, 0.12f, 0.98f);
+
+        GameObject msgObj = new GameObject("ConfirmText");
+        msgObj.transform.SetParent(box.transform, false);
+        RectTransform mrt = msgObj.AddComponent<RectTransform>();
+        mrt.anchorMin = new Vector2(0.5f, 0.5f);
+        mrt.anchorMax = new Vector2(0.5f, 0.5f);
+        mrt.pivot = new Vector2(0.5f, 0.5f);
+        mrt.anchoredPosition = new Vector2(0f, 55f);
+        mrt.sizeDelta = new Vector2(640f, 160f);
+
+        quitConfirmText = msgObj.AddComponent<TextMeshProUGUI>();
+        quitConfirmText.text = "<b>QUIT MATCH?</b>\n\nLeaving now forfeits the match.\nYour opponent will win automatically.";
+        quitConfirmText.fontSize = 30f;
+        quitConfirmText.color = Color.white;
+        quitConfirmText.alignment = TextAlignmentOptions.Center;
+
+        // Confirm Quit Button
+        GameObject confirmObj = new GameObject("ConfirmQuitBtn");
+        confirmObj.transform.SetParent(box.transform, false);
+        RectTransform crt = confirmObj.AddComponent<RectTransform>();
+        crt.anchorMin = new Vector2(0.5f, 0.5f);
+        crt.anchorMax = new Vector2(0.5f, 0.5f);
+        crt.pivot = new Vector2(0.5f, 0.5f);
+        crt.anchoredPosition = new Vector2(-165f, -95f);
+        crt.sizeDelta = new Vector2(280f, 68f);
+
+        Image cImg = confirmObj.AddComponent<Image>();
+        cImg.color = Color.white;
+        confirmQuitBtn = confirmObj.AddComponent<Button>();
+        confirmQuitBtn.targetGraphic = cImg;
+        confirmQuitBtn.onClick.AddListener(OnConfirmQuitClicked);
+
+        GameObject cTxtObj = new GameObject("Text (TMP)");
+        cTxtObj.transform.SetParent(confirmObj.transform, false);
+        RectTransform ctrt = cTxtObj.AddComponent<RectTransform>();
+        ctrt.anchorMin = Vector2.zero;
+        ctrt.anchorMax = Vector2.one;
+        ctrt.offsetMin = Vector2.zero;
+        ctrt.offsetMax = Vector2.zero;
+        TextMeshProUGUI cTmp = cTxtObj.AddComponent<TextMeshProUGUI>();
+        cTmp.text = "Confirm Quit";
+        cTmp.color = Color.black;
+        cTmp.alignment = TextAlignmentOptions.Center;
+
+        // Cancel Button
+        GameObject cancelObj = new GameObject("CancelQuitBtn");
+        cancelObj.transform.SetParent(box.transform, false);
+        RectTransform xrt = cancelObj.AddComponent<RectTransform>();
+        xrt.anchorMin = new Vector2(0.5f, 0.5f);
+        xrt.anchorMax = new Vector2(0.5f, 0.5f);
+        xrt.pivot = new Vector2(0.5f, 0.5f);
+        xrt.anchoredPosition = new Vector2(165f, -95f);
+        xrt.sizeDelta = new Vector2(280f, 68f);
+
+        Image xImg = cancelObj.AddComponent<Image>();
+        xImg.color = Color.white;
+        Button cancelBtn = cancelObj.AddComponent<Button>();
+        cancelBtn.targetGraphic = xImg;
+        cancelBtn.onClick.AddListener(CloseQuitConfirm);
+
+        GameObject xTxtObj = new GameObject("Text (TMP)");
+        xTxtObj.transform.SetParent(cancelObj.transform, false);
+        RectTransform xtrt = xTxtObj.AddComponent<RectTransform>();
+        xtrt.anchorMin = Vector2.zero;
+        xtrt.anchorMax = Vector2.one;
+        xtrt.offsetMin = Vector2.zero;
+        xtrt.offsetMax = Vector2.zero;
+        TextMeshProUGUI xTmp = xTxtObj.AddComponent<TextMeshProUGUI>();
+        xTmp.text = "Cancel";
+        xTmp.color = Color.black;
+        xTmp.alignment = TextAlignmentOptions.Center;
+
+        quitConfirmPanel.SetActive(false);
+    }
+
+    public void OnQuitButtonClicked()
+    {
+        if (resultShown || quitConfirmPanel == null) return;
+
+        bool hasOpponent = !string.IsNullOrEmpty(GameData.player2Name) && !GameData.player2Name.Contains("Waiting");
+        if (quitConfirmText != null)
+        {
+            quitConfirmText.text = hasOpponent
+                ? "<b>QUIT MATCH?</b>\n\nLeaving now forfeits the match.\nYour opponent will win automatically."
+                : "<b>LEAVE ROOM?</b>\n\nNo opponent has joined yet.\nReturn to the Main Menu?";
+        }
+
+        quitConfirmPanel.SetActive(true);
+    }
+
+    public void CloseQuitConfirm()
+    {
+        if (quitConfirmPanel != null) quitConfirmPanel.SetActive(false);
+    }
+
+    public void OnConfirmQuitClicked()
+    {
+        if (confirmQuitBtn != null) confirmQuitBtn.interactable = false;
+        resultShown = true;
+        SetButtons(false);
+        if (quitButtonObj != null) quitButtonObj.SetActive(false);
+
+        if (moveManager != null)
+        {
+            moveManager.simulationRunning = true;
+        }
+
+        StartCoroutine(LeaveAndLoadScene("MainMenu"));
     }
 
     public void UpdateMapBackground()
@@ -171,7 +470,7 @@ public class RoundManager : MonoBehaviour
 
     public void StartSimulation()
     {
-        SetButtons(false);
+        if (resultShown) return;
         StartCoroutine(SimulateRounds());
     }
 
@@ -185,10 +484,24 @@ public class RoundManager : MonoBehaviour
 
     public void ShowResult(string winnerName, string disconnectNote = "")
     {
+        if (resultShown) return;
+        resultShown = true;
+
         Debug.Log("🔥 Match ended! Winner: " + winnerName);
 
-        // Host saves the match record to MySQL DB to avoid double entry
-        if (GameData.isHost)
+        if (quitConfirmPanel != null) quitConfirmPanel.SetActive(false);
+        if (quitButtonObj != null) quitButtonObj.SetActive(false);
+        SetButtons(false);
+
+        string myName = !string.IsNullOrEmpty(GameData.currentUser) ? GameData.currentUser : GameData.myUsername;
+        bool isForfeit = !string.IsNullOrEmpty(disconnectNote);
+        bool iAmWinner = string.Equals(winnerName, myName, System.StringComparison.OrdinalIgnoreCase);
+
+        // Normal match end: Host saves to avoid double DB write.
+        // Quit / Disconnect forfeit: the surviving winner saves so even if Host quit, the win is recorded once.
+        bool shouldSave = isForfeit ? iAmWinner : GameData.isHost;
+
+        if (shouldSave && api != null)
         {
             StartCoroutine(api.SaveMatchWithRounds(
                 GameData.player1Name,
@@ -205,9 +518,9 @@ public class RoundManager : MonoBehaviour
 
         if (resultText != null)
         {
-            if (!string.IsNullOrEmpty(disconnectNote))
+            if (isForfeit)
             {
-                resultText.text = "WINNER: " + winnerName + "\n<size=50%><color=yellow>(" + disconnectNote + ")</color></size>";
+                resultText.text = "WINNER: " + winnerName + "\n<size=50%><color=#FFD700>(" + disconnectNote + ")</color></size>";
             }
             else
             {
@@ -222,10 +535,11 @@ public class RoundManager : MonoBehaviour
                 GameData.player2Name + ": " + player2HP;
         }
 
-        if (playAgainButton != null) playAgainButton.SetActive(true);
+        // Only Main Menu and 1v1 Menu buttons — no Play Again button
+        if (playAgainButton != null) playAgainButton.SetActive(false);
+        if (nextMatchButton != null) nextMatchButton.SetActive(false);
         if (mainMenuButton != null) mainMenuButton.SetActive(true);
         if (MapSelectButton != null) MapSelectButton.SetActive(true);
-        if (nextMatchButton != null) nextMatchButton.SetActive(false);
     }
 
     IEnumerator SimulateRounds()
@@ -237,16 +551,22 @@ public class RoundManager : MonoBehaviour
 
         for (int i = 0; i < 3; i++)
         {
+            if (resultShown) yield break;
+
             if (p1Moves.Count > i && p2Moves.Count > i)
             {
                 yield return StartCoroutine(ResolveRound(p1Moves[i], p2Moves[i]));
             }
+
+            if (resultShown) yield break;
 
             if (player1HP <= 0 || player2HP <= 0)
                 break;
 
             yield return new WaitForSeconds(2f);
         }
+
+        if (resultShown) yield break;
 
         if (player1HP <= 0)
         {
@@ -272,6 +592,8 @@ public class RoundManager : MonoBehaviour
                 null
             ));
         }
+
+        if (resultShown) yield break;
 
         roundNumber++;
         moveManager.ResetTurn();
@@ -307,19 +629,25 @@ public class RoundManager : MonoBehaviour
 
     IEnumerator ResolveRound(int p1Move, int p2Move)
     {
+        if (resultShown) yield break;
+
         if (p1MoveText != null) p1MoveText.text = GameData.player1Name + " chooses " + MoveName(p1Move);
         yield return new WaitForSeconds(1f);
+        if (resultShown) yield break;
+
         if (p2MoveText != null) p2MoveText.text = GameData.player2Name + " chooses " + MoveName(p2Move);
 
         if (statusText != null) statusText.text = "";
 
         yield return new WaitForSeconds(2f);
+        if (resultShown) yield break;
 
         int winner = GetWinner(p1Move, p2Move);
 
         PlayAnimations(p1Move, p2Move, winner);
 
         yield return new WaitForSeconds(1.2f);
+        if (resultShown) yield break;
 
         if (winner == 0)
         {
@@ -332,6 +660,7 @@ public class RoundManager : MonoBehaviour
         ApplyDamage(winner, p1Move, p2Move);
 
         yield return new WaitForSeconds(1.5f);
+        if (resultShown) yield break;
 
         RoundDataSend round = new RoundDataSend();
         round.roundNumber = roundNumber;
