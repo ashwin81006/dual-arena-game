@@ -101,19 +101,6 @@ public class Room1v1Manager : MonoBehaviour
                 roomCodeInput.onSubmit.AddListener((val) => SubmitJoinCode());
             }
 
-            // Center Title & Status inside joinPanel cleanly
-            Transform panelTitle = joinPanel.transform.Find("Title");
-            if (panelTitle != null)
-            {
-                RectTransform trt = panelTitle.GetComponent<RectTransform>();
-                if (trt != null)
-                {
-                    trt.anchoredPosition = new Vector2(0f, 350f);
-                }
-                TextMeshProUGUI tTmp = panelTitle.GetComponent<TextMeshProUGUI>();
-                if (tTmp != null) tTmp.alignment = TextAlignmentOptions.Center;
-            }
-
             // Auto-find status/error text inside joinPanel
             if (panelStatusText == null)
             {
@@ -131,13 +118,6 @@ public class Room1v1Manager : MonoBehaviour
 
             if (panelStatusText != null)
             {
-                RectTransform prt = panelStatusText.GetComponent<RectTransform>();
-                if (prt != null)
-                {
-                    prt.anchoredPosition = new Vector2(0f, -390f);
-                    prt.sizeDelta = new Vector2(900f, 60f);
-                }
-                panelStatusText.alignment = TextAlignmentOptions.Center;
                 panelStatusText.text = "Enter Room Code to join";
             }
 

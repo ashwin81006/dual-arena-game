@@ -185,12 +185,14 @@ public class RoundManager : MonoBehaviour
     public void UpdatePlayerNameLabels()
     {
         string myName = !string.IsNullOrEmpty(GameData.myUsername) ? GameData.myUsername : GameData.currentUser;
-        bool p1IsMe = !string.IsNullOrEmpty(myName)
-            ? string.Equals(GameData.player1Name, myName, System.StringComparison.OrdinalIgnoreCase)
-            : GameData.isHost;
-        bool p2IsMe = !p1IsMe && (!string.IsNullOrEmpty(myName)
-            ? string.Equals(GameData.player2Name, myName, System.StringComparison.OrdinalIgnoreCase)
-            : !GameData.isHost);
+        bool sameNames = !string.IsNullOrEmpty(GameData.player1Name)
+            && string.Equals(GameData.player1Name, GameData.player2Name, System.StringComparison.OrdinalIgnoreCase);
+        bool p1IsMe = sameNames || string.IsNullOrEmpty(myName)
+            ? GameData.isHost
+            : string.Equals(GameData.player1Name, myName, System.StringComparison.OrdinalIgnoreCase);
+        bool p2IsMe = !p1IsMe && (sameNames || string.IsNullOrEmpty(myName)
+            ? !GameData.isHost
+            : string.Equals(GameData.player2Name, myName, System.StringComparison.OrdinalIgnoreCase));
 
         Color selfColor = new Color(0.29f, 0.87f, 0.50f, 1f);     // Bright Emerald Green for current player
         Color opponentColor = new Color(0.98f, 0.65f, 0.65f, 1f); // Soft Coral for opponent
@@ -241,15 +243,6 @@ public class RoundManager : MonoBehaviour
         if (statusText != null)
         {
             statusText.raycastTarget = false;
-            statusText.margin = Vector4.zero;
-            RectTransform srt = statusText.GetComponent<RectTransform>();
-            if (srt != null)
-            {
-                srt.anchorMin = Vector2.zero;
-                srt.anchorMax = Vector2.one;
-                srt.anchoredPosition = Vector2.zero;
-                srt.sizeDelta = new Vector2(-16f, -8f);
-            }
         }
         if (roundText != null) roundText.raycastTarget = false;
         if (player1NameText != null) player1NameText.raycastTarget = false;

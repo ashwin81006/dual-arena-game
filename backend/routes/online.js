@@ -95,6 +95,10 @@ router.post("/room/join", (req, res) => {
         return res.json({ success: false, message: "Room is already in progress or full" });
     }
 
+    if (room.host && room.host.toLowerCase() === guest.toString().trim().toLowerCase()) {
+        return res.json({ success: false, message: "Cannot join your own room with the same username" });
+    }
+
     room.guest = guest;
     room.status = "ready";
     room.guestLastSeen = Date.now();
@@ -127,27 +131,31 @@ router.get("/room/status/:roomCode", (req, res) => {
         return res.json({ success: false, message: "Room not found" });
     }
 
-    const { user } = req.query;
+    const { user, isHost } = req.query;
     const now = Date.now();
-    if (user) {
+    if (isHost === "true") {
+        room.hostLastSeen = now;
+    } else if (isHost === "false") {
+        room.guestLastSeen = now;
+    } else if (user) {
         const u = user.toString().trim().toLowerCase();
         if (room.host && u === room.host.toLowerCase()) room.hostLastSeen = now;
         if (room.guest && u === room.guest.toLowerCase()) room.guestLastSeen = now;
     }
 
-    // Heartbeat timeout detection: 18s tolerance for mobile 4G/5G networks
+    // Heartbeat timeout detection: 60s grace period for mobile OS background suspension
     if (room.guest && room.status !== "finished") {
-        const TIMEOUT_MS = 18000;
+        const TIMEOUT_MS = 60000;
         if (room.hostLastSeen && (now - room.hostLastSeen > TIMEOUT_MS)) {
             room.status = "finished";
             room.winner = room.guest;
             room.disconnectedUser = room.host;
-            console.log(`[ONLINE] Host ${room.host} timed out (>18s) in Room ${roomCode}. ${room.guest} wins by default!`);
+            console.log(`[ONLINE] Host ${room.host} timed out (>60s) in Room ${roomCode}. ${room.guest} wins by default!`);
         } else if (room.guestLastSeen && (now - room.guestLastSeen > TIMEOUT_MS)) {
             room.status = "finished";
             room.winner = room.host;
             room.disconnectedUser = room.guest;
-            console.log(`[ONLINE] Guest ${room.guest} timed out (>18s) in Room ${roomCode}. ${room.host} wins by default!`);
+            console.log(`[ONLINE] Guest ${room.guest} timed out (>60s) in Room ${roomCode}. ${room.host} wins by default!`);
         }
     }
 
@@ -176,7 +184,7 @@ router.get("/room/status/:roomCode", (req, res) => {
 
 // SUBMIT MOVES
 router.post("/room/submitMoves", (req, res) => {
-    const { roomCode, username, moves, round } = req.body;
+    const { roomCode, username, moves, isHost } = req.body;
     const room = rooms.get(roomCode ? roomCode.toString().trim() : "");
     if (!room) {
         return res.json({ success: false, message: "Room not found" });
@@ -193,18 +201,30 @@ router.post("/room/submitMoves", (req, res) => {
     }
 
     const u = (username || "").toString().trim();
-    const isExactHost = u === room.host;
-    const isExactGuest = u === room.guest;
-    const hostSameAsGuest = room.host && room.guest && room.host.toLowerCase() === room.guest.toLowerCase();
+    const matchesHost = !!(room.host && u.toLowerCase() === room.host.toLowerCase());
+    const matchesGuest = !!(room.guest && u.toLowerCase() === room.guest.toLowerCase());
+    const hostSameAsGuest = !!(room.host && room.guest && room.host.toLowerCase() === room.guest.toLowerCase());
 
-    if (isExactHost || (!hostSameAsGuest && room.host && u.toLowerCase() === room.host.toLowerCase())) {
+    if (!matchesHost && !matchesGuest) {
+        return res.json({ success: false, message: "User is not part of this room" });
+    }
+
+    // Prefer explicit role flag (allows testing Host & Guest under the same account); fallback to empty slot when same account
+    let assignToHost;
+    if (typeof isHost === "boolean") {
+        assignToHost = isHost;
+    } else if (hostSameAsGuest) {
+        assignToHost = !room.p1Moves;
+    } else {
+        assignToHost = matchesHost;
+    }
+
+    if (assignToHost) {
         room.p1Moves = parsedMoves;
         console.log(`[ONLINE] Room ${roomCode} - ${u} (Host) submitted moves:`, parsedMoves);
-    } else if (isExactGuest || (!hostSameAsGuest && room.guest && u.toLowerCase() === room.guest.toLowerCase())) {
+    } else {
         room.p2Moves = parsedMoves;
         console.log(`[ONLINE] Room ${roomCode} - ${u} (Guest) submitted moves:`, parsedMoves);
-    } else {
-        return res.json({ success: false, message: "User is not part of this room" });
     }
 
     const bothSubmitted = !!(room.p1Moves && room.p2Moves);
@@ -253,12 +273,12 @@ router.post("/room/finishMatch", (req, res) => {
 
 // LEAVE / DISCONNECT ROOM
 router.post("/room/leave", (req, res) => {
-    const { roomCode, username } = req.body;
+    const { roomCode, username, isHost: bodyIsHost } = req.body;
     const room = rooms.get(roomCode ? roomCode.toString().trim() : "");
     if (room) {
         const u = (username || "").toString().trim().toLowerCase();
-        const isHost = room.host && u === room.host.toLowerCase();
-        const isGuest = room.guest && u === room.guest.toLowerCase();
+        const isHost = typeof bodyIsHost === "boolean" ? bodyIsHost : (room.host && u === room.host.toLowerCase());
+        const isGuest = typeof bodyIsHost === "boolean" ? !bodyIsHost : (room.guest && u === room.guest.toLowerCase());
 
         if (room.status !== "finished" && room.guest) {
             // If match had 2 players, the other player wins by default!

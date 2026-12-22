@@ -25,13 +25,11 @@ public class LoginManager : MonoBehaviour
     private GameObject playerPanel2Obj;
     private GameObject startBtnObj;
     private GameObject backBtnObj;
-    private TMP_InputField serverUrlInput;
 
     void Start()
     {
         FindUIReferences();
         SetupUI();
-        CreateServerConfigBar();
         DuelArenaUITheme.ApplyThemeToActiveScene();
         PopulateDropdowns();
     }
@@ -86,16 +84,10 @@ public class LoginManager : MonoBehaviour
             titleText.alignment = TextAlignmentOptions.Center;
         }
 
-        // Show Login Panel and center it
+        // Show Login Panel
         if (playerPanel1Obj != null)
         {
             playerPanel1Obj.SetActive(true);
-            RectTransform rt = playerPanel1Obj.GetComponent<RectTransform>();
-            if (rt != null)
-            {
-                rt.localScale = Vector3.one;
-                rt.anchoredPosition = new Vector2(0f, 50f);
-            }
         }
 
         // Hide legacy Player 2 and Start buttons (LoginScreen is exclusively for initial login)
@@ -119,28 +111,9 @@ public class LoginManager : MonoBehaviour
 
         if (p1Status != null)
         {
-            RectTransform srt = p1Status.GetComponent<RectTransform>();
-            if (srt != null)
-            {
-                srt.anchoredPosition = new Vector2(0f, -205f);
-                srt.sizeDelta = new Vector2(860f, 52f);
-            }
             p1Status.text = "Enter Username and Password";
             p1Status.color = Color.white;
             p1Status.fontStyle = FontStyles.Bold;
-            p1Status.alignment = TextAlignmentOptions.Center;
-        }
-
-        if (registerPanel != null)
-        {
-            Transform regTitle = registerPanel.transform.Find("Title");
-            if (regTitle != null)
-            {
-                RectTransform rtrt = regTitle.GetComponent<RectTransform>();
-                if (rtrt != null) rtrt.anchoredPosition = new Vector2(0f, 400f);
-                TextMeshProUGUI rTmp = regTitle.GetComponent<TextMeshProUGUI>();
-                if (rTmp != null) rTmp.alignment = TextAlignmentOptions.Center;
-            }
         }
 
         if (backBtnObj != null)
@@ -151,139 +124,6 @@ public class LoginManager : MonoBehaviour
                 bTxt.text = "<b>Exit</b>";
                 bTxt.fontStyle = FontStyles.Bold;
                 bTxt.alignment = TextAlignmentOptions.Center;
-            }
-        }
-    }
-
-    void CreateServerConfigBar()
-    {
-        Canvas canvas = FindFirstObjectByType<Canvas>();
-        if (canvas == null) return;
-
-        // Avoid duplicating if Start runs again or object already exists
-        if (canvas.transform.Find("ServerConfigBar") != null) return;
-
-        GameObject bar = new GameObject("ServerConfigBar");
-        bar.transform.SetParent(canvas.transform, false);
-        RectTransform brt = bar.AddComponent<RectTransform>();
-        brt.anchorMin = new Vector2(0.5f, 0.5f);
-        brt.anchorMax = new Vector2(0.5f, 0.5f);
-        brt.pivot = new Vector2(0.5f, 0.5f);
-        brt.anchoredPosition = new Vector2(0f, -295f);
-        brt.sizeDelta = new Vector2(760f, 64f);
-
-        // Input field for Server IP / URL
-        GameObject inputObj = new GameObject("ServerUrlInput");
-        inputObj.transform.SetParent(bar.transform, false);
-        RectTransform irt = inputObj.AddComponent<RectTransform>();
-        irt.anchorMin = new Vector2(0.5f, 0.5f);
-        irt.anchorMax = new Vector2(0.5f, 0.5f);
-        irt.pivot = new Vector2(0.5f, 0.5f);
-        irt.anchoredPosition = new Vector2(-120f, 0f);
-        irt.sizeDelta = new Vector2(460f, 58f);
-
-        Image inputBg = inputObj.AddComponent<Image>();
-        inputBg.color = Color.white;
-
-        GameObject textArea = new GameObject("Text Area");
-        textArea.transform.SetParent(inputObj.transform, false);
-        RectTransform tart = textArea.AddComponent<RectTransform>();
-        tart.anchorMin = Vector2.zero;
-        tart.anchorMax = Vector2.one;
-        tart.offsetMin = new Vector2(14f, 6f);
-        tart.offsetMax = new Vector2(-14f, -6f);
-        textArea.AddComponent<RectMask2D>();
-
-        GameObject phObj = new GameObject("Placeholder");
-        phObj.transform.SetParent(textArea.transform, false);
-        RectTransform phrt = phObj.AddComponent<RectTransform>();
-        phrt.anchorMin = Vector2.zero;
-        phrt.anchorMax = Vector2.one;
-        phrt.offsetMin = Vector2.zero;
-        phrt.offsetMax = Vector2.zero;
-        TextMeshProUGUI phTmp = phObj.AddComponent<TextMeshProUGUI>();
-        phTmp.text = "Server IP (e.g. 172.26.228.170)";
-        phTmp.fontSize = 22f;
-        phTmp.alignment = TextAlignmentOptions.MidlineLeft;
-        phTmp.color = new Color(0.45f, 0.45f, 0.45f, 1f);
-
-        GameObject txtObj = new GameObject("Text");
-        txtObj.transform.SetParent(textArea.transform, false);
-        RectTransform trt = txtObj.AddComponent<RectTransform>();
-        trt.anchorMin = Vector2.zero;
-        trt.anchorMax = Vector2.one;
-        trt.offsetMin = Vector2.zero;
-        trt.offsetMax = Vector2.zero;
-        TextMeshProUGUI txtTmp = txtObj.AddComponent<TextMeshProUGUI>();
-        txtTmp.fontSize = 22f;
-        txtTmp.fontStyle = FontStyles.Bold;
-        txtTmp.alignment = TextAlignmentOptions.MidlineLeft;
-        txtTmp.color = Color.black;
-
-        serverUrlInput = inputObj.AddComponent<TMP_InputField>();
-        serverUrlInput.targetGraphic = inputBg;
-        serverUrlInput.textViewport = tart;
-        serverUrlInput.textComponent = txtTmp;
-        serverUrlInput.placeholder = phTmp;
-        serverUrlInput.text = GameData.serverURL;
-
-        // Save Server button
-        GameObject btnObj = new GameObject("SaveServerBtn");
-        btnObj.transform.SetParent(bar.transform, false);
-        RectTransform sbrt = btnObj.AddComponent<RectTransform>();
-        sbrt.anchorMin = new Vector2(0.5f, 0.5f);
-        sbrt.anchorMax = new Vector2(0.5f, 0.5f);
-        sbrt.pivot = new Vector2(0.5f, 0.5f);
-        sbrt.anchoredPosition = new Vector2(230f, 0f);
-        sbrt.sizeDelta = new Vector2(210f, 58f);
-
-        Image btnBg = btnObj.AddComponent<Image>();
-        btnBg.color = Color.white;
-        Button saveBtn = btnObj.AddComponent<Button>();
-        saveBtn.targetGraphic = btnBg;
-        saveBtn.onClick.AddListener(SaveServerURL);
-
-        GameObject bTxtObj = new GameObject("Text (TMP)");
-        bTxtObj.transform.SetParent(btnObj.transform, false);
-        RectTransform btrt = bTxtObj.AddComponent<RectTransform>();
-        btrt.anchorMin = Vector2.zero;
-        btrt.anchorMax = Vector2.one;
-        btrt.offsetMin = Vector2.zero;
-        btrt.offsetMax = Vector2.zero;
-        TextMeshProUGUI bTmp = bTxtObj.AddComponent<TextMeshProUGUI>();
-        bTmp.text = "Set Server";
-        bTmp.color = Color.black;
-        bTmp.alignment = TextAlignmentOptions.Center;
-    }
-
-    public void SaveServerURL()
-    {
-        if (serverUrlInput == null) return;
-        GameData.serverURL = serverUrlInput.text;
-        serverUrlInput.text = GameData.serverURL;
-        if (p1Status != null)
-        {
-            p1Status.text = "Server: " + GameData.serverURL + " (Connecting...)";
-            p1Status.color = Color.yellow;
-        }
-        StartCoroutine(TestServerAndRefreshUsers());
-    }
-
-    IEnumerator TestServerAndRefreshUsers()
-    {
-        yield return StartCoroutine(api.GetUsers());
-        PopulateDropdowns();
-        if (p1Status != null)
-        {
-            if (api.fetchedUsers != null && api.fetchedUsers.Count > 0)
-            {
-                p1Status.text = "Connected to " + GameData.serverURL;
-                p1Status.color = Color.green;
-            }
-            else
-            {
-                p1Status.text = "Check server at " + GameData.serverURL;
-                p1Status.color = Color.red;
             }
         }
     }

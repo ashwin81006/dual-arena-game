@@ -65,7 +65,8 @@ public class APIManager : MonoBehaviour
     public OnlineRoomStatusResponse lastJoinedRoom;
     public string lastPlayerStatsJSON;
     public string lastMoveJSON;
-    public string topPlayersJSON;
+    public string playerSummaryJSON;
+    public string combatStatsJSON;
     public string matchHistoryJSON;
     public string mostPlayedMapJSON;
     public string winRateJSON;
@@ -95,10 +96,10 @@ public class APIManager : MonoBehaviour
     private class JoinRoomPayload { public string guest; public string roomCode; }
 
     [System.Serializable]
-    private class RoomUserPayload { public string username; public string roomCode; }
+    private class RoomUserPayload { public string username; public string roomCode; public bool isHost; }
 
     [System.Serializable]
-    private class SubmitMovesPayload { public string roomCode; public string username; public List<int> moves; public int round; }
+    private class SubmitMovesPayload { public string roomCode; public string username; public List<int> moves; public int round; public bool isHost; }
 
     [System.Serializable]
     private class NextRoundPayload { public string roomCode; public int round; public int p1HP; public int p2HP; }
@@ -161,7 +162,7 @@ public class APIManager : MonoBehaviour
 
     public IEnumerator LeaveOnlineRoom(string roomCode, string username)
     {
-        string jsonBody = JsonUtility.ToJson(new RoomUserPayload { username = username, roomCode = roomCode });
+        string jsonBody = JsonUtility.ToJson(new RoomUserPayload { username = username, roomCode = roomCode, isHost = GameData.isHost });
         UnityWebRequest req = new UnityWebRequest(baseURL + "/online/room/leave", "POST");
         byte[] bodyRaw = Encoding.UTF8.GetBytes(jsonBody);
         req.uploadHandler = new UploadHandlerRaw(bodyRaw);
@@ -173,10 +174,10 @@ public class APIManager : MonoBehaviour
 
     public IEnumerator GetOnlineRoomStatus(string roomCode, System.Action<OnlineRoomStatusResponse> callback)
     {
-        string url = baseURL + "/online/room/status/" + roomCode;
+        string url = baseURL + "/online/room/status/" + roomCode + "?isHost=" + (GameData.isHost ? "true" : "false");
         if (!string.IsNullOrEmpty(GameData.currentUser))
         {
-            url += "?user=" + UnityWebRequest.EscapeURL(GameData.currentUser);
+            url += "&user=" + UnityWebRequest.EscapeURL(GameData.currentUser);
         }
         UnityWebRequest req = UnityWebRequest.Get(url);
         AddAuthHeader(req);
@@ -195,7 +196,7 @@ public class APIManager : MonoBehaviour
 
     public IEnumerator SubmitOnlineMoves(string roomCode, string username, List<int> moves, int round, System.Action<bool, bool> callback)
     {
-        string jsonBody = JsonUtility.ToJson(new SubmitMovesPayload { roomCode = roomCode, username = username, moves = moves, round = round });
+        string jsonBody = JsonUtility.ToJson(new SubmitMovesPayload { roomCode = roomCode, username = username, moves = moves, round = round, isHost = GameData.isHost });
 
         UnityWebRequest req = new UnityWebRequest(baseURL + "/online/room/submitMoves", "POST");
         byte[] bodyRaw = Encoding.UTF8.GetBytes(jsonBody);
@@ -367,19 +368,38 @@ public class APIManager : MonoBehaviour
             : "[]";
     }
 
-    public IEnumerator GetTopPlayers()
+    public IEnumerator GetPlayerSummary(string username)
     {
-        UnityWebRequest www = UnityWebRequest.Get(baseURL + "/stats/topPlayers");
+        string url = baseURL + "/stats/playerSummary/" + UnityWebRequest.EscapeURL(username ?? "");
+        UnityWebRequest www = UnityWebRequest.Get(url);
         yield return www.SendWebRequest();
 
-        topPlayersJSON = (www.result == UnityWebRequest.Result.Success && !string.IsNullOrEmpty(www.downloadHandler.text))
+        playerSummaryJSON = (www.result == UnityWebRequest.Result.Success && !string.IsNullOrEmpty(www.downloadHandler.text))
             ? www.downloadHandler.text
-            : "[]";
+            : "{}";
     }
 
-    public IEnumerator GetMatchHistory()
+    public IEnumerator GetCombatStats(string username)
     {
-        UnityWebRequest www = UnityWebRequest.Get(baseURL + "/stats/matchHistory");
+        string url = baseURL + "/stats/combatStats";
+        if (!string.IsNullOrEmpty(username))
+            url += "/" + UnityWebRequest.EscapeURL(username);
+
+        UnityWebRequest www = UnityWebRequest.Get(url);
+        yield return www.SendWebRequest();
+
+        combatStatsJSON = (www.result == UnityWebRequest.Result.Success && !string.IsNullOrEmpty(www.downloadHandler.text))
+            ? www.downloadHandler.text
+            : "{}";
+    }
+
+    public IEnumerator GetMatchHistory(string username = "")
+    {
+        string url = baseURL + "/stats/matchHistory";
+        if (!string.IsNullOrEmpty(username))
+            url += "?username=" + UnityWebRequest.EscapeURL(username);
+
+        UnityWebRequest www = UnityWebRequest.Get(url);
         yield return www.SendWebRequest();
 
         matchHistoryJSON = (www.result == UnityWebRequest.Result.Success && !string.IsNullOrEmpty(www.downloadHandler.text))
@@ -427,9 +447,13 @@ public class APIManager : MonoBehaviour
         }
     }
 
-    public IEnumerator GetMostPlayedMap()
+    public IEnumerator GetMostPlayedMap(string username = "")
     {
-        UnityWebRequest www = UnityWebRequest.Get(baseURL + "/stats/mostPlayedMap");
+        string url = baseURL + "/stats/mostPlayedMap";
+        if (!string.IsNullOrEmpty(username))
+            url += "?username=" + UnityWebRequest.EscapeURL(username);
+
+        UnityWebRequest www = UnityWebRequest.Get(url);
         yield return www.SendWebRequest();
 
         mostPlayedMapJSON = (www.result == UnityWebRequest.Result.Success && !string.IsNullOrEmpty(www.downloadHandler.text))

@@ -54,62 +54,12 @@ public class MapSelectionManager : MonoBehaviour
         Canvas canvas = FindFirstObjectByType<Canvas>();
         if (canvas == null) return;
 
-        // 1. Center Title cleanly at top
-        Transform titleTr = canvas.transform.Find("Title");
-        if (titleTr != null)
-        {
-            RectTransform trt = titleTr.GetComponent<RectTransform>();
-            if (trt != null)
-            {
-                trt.anchorMin = new Vector2(0.5f, 0.5f);
-                trt.anchorMax = new Vector2(0.5f, 0.5f);
-                trt.pivot = new Vector2(0.5f, 0.5f);
-                trt.anchoredPosition = new Vector2(0f, 455f);
-                trt.sizeDelta = new Vector2(1000f, 80f);
-            }
-            TextMeshProUGUI tTmp = titleTr.GetComponent<TextMeshProUGUI>();
-            if (tTmp != null)
-            {
-                tTmp.margin = Vector4.zero;
-                tTmp.alignment = TextAlignmentOptions.Center;
-                tTmp.fontStyle = FontStyles.Bold;
-                tTmp.enableAutoSizing = true;
-                tTmp.fontSizeMin = 36;
-                tTmp.fontSizeMax = 54;
-            }
-        }
-
-        // 2. Clean white Status label below Title
         if (statusText != null)
         {
-            RectTransform srt = statusText.GetComponent<RectTransform>();
-            if (srt != null)
-            {
-                srt.anchorMin = new Vector2(0.5f, 0.5f);
-                srt.anchorMax = new Vector2(0.5f, 0.5f);
-                srt.pivot = new Vector2(0.5f, 0.5f);
-                srt.anchoredPosition = new Vector2(0f, 378f);
-                srt.sizeDelta = new Vector2(1000f, 50f);
-            }
-
-            statusText.margin = Vector4.zero;
-            statusText.alignment = TextAlignmentOptions.Center;
-            statusText.enableAutoSizing = true;
-            statusText.fontSizeMin = 18;
-            statusText.fontSizeMax = 24;
-            statusText.fontStyle = FontStyles.Bold;
             statusText.color = Color.white;
         }
 
-        // 3. Normalize 2x2 Map Cards
-        Vector2[] cardPositions = new Vector2[]
-        {
-            new Vector2(-330f, 148f),  // Map 0: Castle
-            new Vector2(330f, 148f),   // Map 1: Colosseum
-            new Vector2(-330f, -182f), // Map 2: Prison
-            new Vector2(330f, -182f)   // Map 3: Cave
-        };
-
+        // Cache map card components and style the "SELECTED" badge without moving Inspector positions
         if (highlights != null)
         {
             for (int i = 0; i < highlights.Length && i < 4; i++)
@@ -118,17 +68,6 @@ public class MapSelectionManager : MonoBehaviour
 
                 Transform cardTr = highlights[i].transform.parent;
                 if (cardTr == null) continue;
-
-                RectTransform crt = cardTr.GetComponent<RectTransform>();
-                if (crt != null)
-                {
-                    crt.localScale = Vector3.one;
-                    crt.anchorMin = new Vector2(0.5f, 0.5f);
-                    crt.anchorMax = new Vector2(0.5f, 0.5f);
-                    crt.pivot = new Vector2(0.5f, 0.5f);
-                    crt.anchoredPosition = cardPositions[i];
-                    crt.sizeDelta = new Vector2(600f, 295f);
-                }
 
                 mapButtons[i] = cardTr.GetComponent<Button>();
                 mapImages[i] = cardTr.GetComponent<Image>();
@@ -147,17 +86,6 @@ public class MapSelectionManager : MonoBehaviour
                     hlImg.type = Image.Type.Sliced;
                     hlImg.color = Color.white;
                     hlImg.raycastTarget = false;
-                }
-
-                RectTransform hlrt = highlights[i].GetComponent<RectTransform>();
-                if (hlrt != null)
-                {
-                    hlrt.localScale = Vector3.one;
-                    hlrt.anchorMin = new Vector2(1f, 1f);
-                    hlrt.anchorMax = new Vector2(1f, 1f);
-                    hlrt.pivot = new Vector2(1f, 1f);
-                    hlrt.anchoredPosition = new Vector2(-10f, -6f);
-                    hlrt.sizeDelta = new Vector2(126f, 28f);
                 }
 
                 Outline hlOutline = highlights[i].GetComponent<Outline>();
@@ -185,28 +113,10 @@ public class MapSelectionManager : MonoBehaviour
             }
         }
 
-        // 4. Position Back & Start buttons cleanly
-        Transform backTr = canvas.transform.Find("Backbtn");
-        if (backTr != null)
-        {
-            RectTransform brt = backTr.GetComponent<RectTransform>();
-            if (brt != null)
-            {
-                brt.anchoredPosition = new Vector2(-210f, -432f);
-                brt.sizeDelta = new Vector2(340f, 68f);
-            }
-        }
-
         Transform startTr = canvas.transform.Find("Startbtn");
         if (startTr != null)
         {
             startButton = startTr.GetComponent<Button>();
-            RectTransform srt = startTr.GetComponent<RectTransform>();
-            if (srt != null)
-            {
-                srt.anchoredPosition = new Vector2(210f, -432f);
-                srt.sizeDelta = new Vector2(340f, 68f);
-            }
         }
     }
 

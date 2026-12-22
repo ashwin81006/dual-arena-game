@@ -32,58 +32,6 @@ public static class DuelArenaUITheme
             StyleTitles(canvas);
             StyleInputFields(canvas);
             StyleButtons(canvas);
-            ApplySafeAreaInsets(canvas);
-        }
-    }
-
-    static void ApplySafeAreaInsets(Canvas canvas)
-    {
-        if (Screen.width <= 0 || Screen.height <= 0) return;
-
-        Rect safe = Screen.safeArea;
-        if (Mathf.Approximately(safe.x, 0f) &&
-            Mathf.Approximately(safe.y, 0f) &&
-            Mathf.Approximately(safe.width, Screen.width) &&
-            Mathf.Approximately(safe.height, Screen.height))
-        {
-            return;
-        }
-
-        RectTransform canvasRt = canvas.GetComponent<RectTransform>();
-        if (canvasRt == null) return;
-
-        float canvasW = canvasRt.rect.width > 0 ? canvasRt.rect.width : 1920f;
-        float canvasH = canvasRt.rect.height > 0 ? canvasRt.rect.height : 1080f;
-
-        float leftInset = (safe.xMin / Screen.width) * canvasW;
-        float rightInset = ((Screen.width - safe.xMax) / Screen.width) * canvasW;
-        float bottomInset = (safe.yMin / Screen.height) * canvasH;
-        float topInset = ((Screen.height - safe.yMax) / Screen.height) * canvasH;
-
-        float halfW = canvasW * 0.5f;
-        float halfH = canvasH * 0.5f;
-
-        for (int i = 0; i < canvas.transform.childCount; i++)
-        {
-            RectTransform child = canvas.transform.GetChild(i) as RectTransform;
-            if (child == null) continue;
-
-            string n = child.gameObject.name.ToLowerInvariant();
-            if (n.Contains("bg") || n.Contains("background") || n.Contains("overlay")) continue;
-
-            // Only nudge elements that actually touch or cross the unsafe bezel/notch zone
-            Vector2 pos = child.anchoredPosition;
-            Vector2 halfSize = child.rect.size * 0.5f;
-
-            float minX = -halfW + leftInset + halfSize.x;
-            float maxX = halfW - rightInset - halfSize.x;
-            float minY = -halfH + bottomInset + halfSize.y;
-            float maxY = halfH - topInset - halfSize.y;
-
-            if (minX <= maxX) pos.x = Mathf.Clamp(pos.x, minX, maxX);
-            if (minY <= maxY) pos.y = Mathf.Clamp(pos.y, minY, maxY);
-
-            child.anchoredPosition = pos;
         }
     }
 
@@ -94,8 +42,6 @@ public static class DuelArenaUITheme
             string goName = tmp.gameObject.name.ToLower();
             if (goName == "title" || goName == "titletext")
             {
-                tmp.margin = Vector4.zero;
-                tmp.alignment = TextAlignmentOptions.Center;
                 tmp.fontStyle = FontStyles.Bold;
                 tmp.color = Color.white;
             }
@@ -177,20 +123,6 @@ public static class DuelArenaUITheme
 
                 Shadow txtShadow = tmp.GetComponent<Shadow>();
                 if (txtShadow != null) Object.Destroy(txtShadow);
-
-                RectTransform rt = btn.GetComponent<RectTransform>();
-                if (rt != null && rt.localScale.x > 0.1f && rt.localScale.y > 0.1f)
-                {
-                    float minWidthForText = Mathf.Clamp(label.Trim().Length * 18f + 72f, 160f, 560f);
-                    if (rt.sizeDelta.x < minWidthForText)
-                    {
-                        rt.sizeDelta = new Vector2(minWidthForText, rt.sizeDelta.y);
-                    }
-                    if (rt.sizeDelta.y < 54f)
-                    {
-                        rt.sizeDelta = new Vector2(rt.sizeDelta.x, 58f);
-                    }
-                }
             }
             else if (legacyTxt != null)
             {

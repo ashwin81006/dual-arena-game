@@ -76,34 +76,11 @@ public class PlayerStatsUI : MonoBehaviour
     {
         if (statsPanel != null)
         {
-            RectTransform prt = statsPanel.GetComponent<RectTransform>();
-            if (prt != null)
-            {
-                prt.localScale = Vector3.one;
-                prt.anchorMin = Vector2.zero;
-                prt.anchorMax = Vector2.one;
-                prt.offsetMin = Vector2.zero;
-                prt.offsetMax = Vector2.zero;
-            }
-
             Image pImg = statsPanel.GetComponent<Image>();
             if (pImg != null) pImg.color = new Color(0.05f, 0.06f, 0.09f, 0.96f);
 
-            // Center a Back button at the bottom of statsPanel
             foreach (Button btn in statsPanel.GetComponentsInChildren<Button>(true))
             {
-                RectTransform brt = btn.GetComponent<RectTransform>();
-                if (brt != null)
-                {
-                    brt.localScale = Vector3.one;
-                    brt.anchorMin = new Vector2(0.5f, 0.5f);
-                    brt.anchorMax = new Vector2(0.5f, 0.5f);
-                    brt.pivot = new Vector2(0.5f, 0.5f);
-                    brt.anchoredPosition = new Vector2(0f, -350f);
-                    brt.sizeDelta = new Vector2(320f, 74f);
-                }
-
-                // Ensure Back inside statsPanel navigates back to PreStat when logged in directly
                 if (!string.IsNullOrEmpty(GameData.currentUser))
                 {
                     btn.onClick.RemoveAllListeners();
@@ -114,22 +91,7 @@ public class PlayerStatsUI : MonoBehaviour
 
         if (statsText != null)
         {
-            RectTransform srt = statsText.GetComponent<RectTransform>();
-            if (srt != null)
-            {
-                srt.localScale = Vector3.one;
-                srt.anchorMin = new Vector2(0.5f, 0.5f);
-                srt.anchorMax = new Vector2(0.5f, 0.5f);
-                srt.pivot = new Vector2(0.5f, 0.5f);
-                srt.anchoredPosition = new Vector2(0f, 40f);
-                srt.sizeDelta = new Vector2(900f, 520f);
-            }
-            statsText.enableAutoSizing = false;
-            statsText.fontSize = 36f;
-            statsText.fontStyle = FontStyles.Normal;
-            statsText.alignment = TextAlignmentOptions.Center;
             statsText.color = Color.white;
-            statsText.lineSpacing = 14f;
         }
     }
 

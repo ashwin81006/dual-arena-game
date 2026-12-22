@@ -272,24 +272,35 @@ const swaggerSpec = {
                 responses: { 200: { description: "Save confirmation" } }
             }
         },
-        "/stats/topPlayers": {
+        "/stats/playerSummary/{username}": {
             get: {
                 tags: ["Stats"],
-                summary: "Get top players leaderboard",
-                responses: { 200: { description: "Top players list" } }
+                summary: "Get overall match, round, and damage summary for the logged-in player",
+                parameters: [{ name: "username", in: "path", required: true, schema: { type: "string" } }],
+                responses: { 200: { description: "Player summary stats" } }
+            }
+        },
+        "/stats/combatStats/{username}": {
+            get: {
+                tags: ["Stats"],
+                summary: "Get damage and move usage breakdown for the logged-in player",
+                parameters: [{ name: "username", in: "path", required: true, schema: { type: "string" } }],
+                responses: { 200: { description: "Player combat stats breakdown" } }
             }
         },
         "/stats/matchHistory": {
             get: {
                 tags: ["Stats"],
-                summary: "Get recent match history",
+                summary: "Get recent match history (optionally filtered by username)",
+                parameters: [{ name: "username", in: "query", required: false, schema: { type: "string" } }],
                 responses: { 200: { description: "Match history list" } }
             }
         },
         "/stats/mostPlayedMap": {
             get: {
                 tags: ["Stats"],
-                summary: "Get most played maps",
+                summary: "Get most played maps (filtered by username when provided)",
+                parameters: [{ name: "username", in: "query", required: false, schema: { type: "string" } }],
                 responses: { 200: { description: "Map play count list" } }
             }
         },

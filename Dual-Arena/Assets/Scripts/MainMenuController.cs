@@ -45,7 +45,7 @@ public class MainMenuController : MonoBehaviour
     public void LoadStats()
     {
         Debug.Log("Button pressed: Stats");
-        SceneManager.LoadScene("PreStat");
+        SceneManager.LoadScene("StatsScene");
     }
 
     public void LoadHTP()

@@ -36,61 +36,21 @@ public class HowToPlay : MonoBehaviour
 
     void NormalizePanelLayout()
     {
-        if (panel != null)
-        {
-            RectTransform prt = panel.GetComponent<RectTransform>();
-            if (prt != null)
-            {
-                prt.localScale = Vector3.one;
-                prt.anchorMin = Vector2.zero;
-                prt.anchorMax = Vector2.one;
-                prt.anchoredPosition = Vector2.zero;
-                prt.sizeDelta = Vector2.zero;
-            }
-        }
-
         if (rrule != null)
         {
-            RectTransform trt = rrule.GetComponent<RectTransform>();
-            if (trt != null)
-            {
-                trt.localScale = Vector3.one;
-                trt.anchorMin = new Vector2(0.5f, 0.5f);
-                trt.anchorMax = new Vector2(0.5f, 0.5f);
-                trt.pivot = new Vector2(0.5f, 0.5f);
-                trt.anchoredPosition = new Vector2(0f, 360f);
-                trt.sizeDelta = new Vector2(1000f, 100f);
-            }
-            rrule.alignment = TextAlignmentOptions.Center;
             rrule.fontStyle = FontStyles.Bold;
             rrule.color = Color.white;
         }
 
-        SetupRuleColumn(leftText, new Vector2(-430f, -10f));
-        SetupRuleColumn(rightText, new Vector2(430f, -10f));
+        SetupRuleColumn(leftText);
+        SetupRuleColumn(rightText);
     }
 
-    void SetupRuleColumn(TextMeshProUGUI tmp, Vector2 pos)
+    void SetupRuleColumn(TextMeshProUGUI tmp)
     {
         if (tmp == null) return;
-        RectTransform rt = tmp.GetComponent<RectTransform>();
-        if (rt != null)
-        {
-            rt.localScale = Vector3.one;
-            rt.anchorMin = new Vector2(0.5f, 0.5f);
-            rt.anchorMax = new Vector2(0.5f, 0.5f);
-            rt.pivot = new Vector2(0.5f, 0.5f);
-            rt.anchoredPosition = pos;
-            rt.sizeDelta = new Vector2(760f, 520f);
-        }
-        tmp.margin = new Vector4(20f, 20f, 20f, 20f);
-        tmp.enableAutoSizing = false;
-        tmp.fontSize = 28f;
-        tmp.fontStyle = FontStyles.Normal;
-        tmp.alignment = TextAlignmentOptions.TopLeft;
         tmp.textWrappingMode = TextWrappingModes.Normal;
         tmp.color = Color.white;
-        tmp.lineSpacing = 10f;
     }
 
     public void OpenPanel()

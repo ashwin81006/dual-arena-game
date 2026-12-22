@@ -16,6 +16,7 @@ public class MoveSelectionManager : MonoBehaviour
     private APIManager api;
     private RoundManager roundManager;
     private Coroutine pollCoroutine;
+    private bool isSyncingRoom = false;
 
     public void SelectLight() => RegisterMove(0);
     public void SelectHeavy() => RegisterMove(1);
@@ -67,80 +68,112 @@ public class MoveSelectionManager : MonoBehaviour
             }
 
             bool matchFinished = false;
-
             yield return StartCoroutine(api.GetOnlineRoomStatus(GameData.currentRoomCode, (res) =>
             {
-                if (res != null && res.success)
-                {
-                    if (roundManager != null && roundManager.IsMatchEnded)
-                    {
-                        matchFinished = true;
-                        return;
-                    }
-
-                    // Check if match ended by opponent quitting / disconnecting
-                    if (res.status == "finished" && !string.IsNullOrEmpty(res.disconnectedUser))
-                    {
-                        matchFinished = true;
-                        if (statusText != null)
-                        {
-                            statusText.text = res.disconnectedUser + " left the match!\n<color=green>" + res.winner + " wins by default!</color>";
-                        }
-                        if (roundManager != null)
-                        {
-                            roundManager.SetButtons(false);
-                            roundManager.ShowResult(res.winner, res.disconnectedUser + " Left Match");
-                        }
-                        return;
-                    }
-
-                    // Sync map if different
-                    if (res.mapId >= 0 && GameData.selectedMap != res.mapId)
-                    {
-                        GameData.selectedMap = res.mapId;
-                        if (roundManager != null) roundManager.UpdateMapBackground();
-                    }
-
-                    // 1. If host and waiting for guest to join
-                    if (GameData.isHost && (string.IsNullOrEmpty(GameData.player2Name) || GameData.player2Name.Contains("Waiting")))
-                    {
-                        if (!string.IsNullOrEmpty(res.guest))
-                        {
-                            GameData.player2Name = res.guest;
-                            if (roundManager != null)
-                            {
-                                roundManager.UpdatePlayerNameLabels();
-                                roundManager.SetButtons(true);
-                            }
-                            if (statusText != null) statusText.text = "<color=#FCA5A5><b>" + res.guest + "</b></color> joined! Choose 3 moves (0/3)";
-                        }
-                    }
-
-                    // 2. If moves submitted, check if both are locked in
-                    if (movesSubmitted && !simulationRunning)
-                    {
-                        if (res.bothSubmitted && res.p1Moves != null && res.p2Moves != null)
-                        {
-                            player1Moves = new List<int>(res.p1Moves);
-                            player2Moves = new List<int>(res.p2Moves);
-
-                            simulationRunning = true;
-                            movesSubmitted = false;
-                            if (statusText != null) statusText.text = "Both moves locked in! Simulating battle...";
-
-                            if (roundManager != null)
-                            {
-                                roundManager.StartSimulation();
-                            }
-                        }
-                    }
-                }
+                matchFinished = HandleRoomStatus(res);
             }));
 
             if (matchFinished)
             {
                 yield break;
             }
+        }
+    }
+
+    IEnumerator SyncRoomImmediate()
+    {
+        if (isSyncingRoom || api == null || string.IsNullOrEmpty(GameData.currentRoomCode)) yield break;
+        if (roundManager != null && roundManager.IsMatchEnded) yield break;
+
+        isSyncingRoom = true;
+        yield return StartCoroutine(api.GetOnlineRoomStatus(GameData.currentRoomCode, (res) =>
+        {
+            HandleRoomStatus(res);
+        }));
+        isSyncingRoom = false;
+    }
+
+    bool HandleRoomStatus(OnlineRoomStatusResponse res)
+    {
+        if (res == null || !res.success) return false;
+
+        if (roundManager != null && roundManager.IsMatchEnded)
+        {
+            return true;
+        }
+
+        // Check if match ended by opponent quitting / disconnecting
+        if (res.status == "finished" && !string.IsNullOrEmpty(res.disconnectedUser))
+        {
+            if (statusText != null)
+            {
+                statusText.text = res.disconnectedUser + " left the match!\n<color=green>" + res.winner + " wins by default!</color>";
+            }
+            if (roundManager != null)
+            {
+                roundManager.SetButtons(false);
+                roundManager.ShowResult(res.winner, res.disconnectedUser + " Left Match");
+            }
+            return true;
+        }
+
+        // Sync map if different
+        if (res.mapId >= 0 && GameData.selectedMap != res.mapId)
+        {
+            GameData.selectedMap = res.mapId;
+            if (roundManager != null) roundManager.UpdateMapBackground();
+        }
+
+        // 1. If host and waiting for guest to join
+        if (GameData.isHost && (string.IsNullOrEmpty(GameData.player2Name) || GameData.player2Name.Contains("Waiting")))
+        {
+            if (!string.IsNullOrEmpty(res.guest))
+            {
+                GameData.player2Name = res.guest;
+                if (roundManager != null)
+                {
+                    roundManager.UpdatePlayerNameLabels();
+                    roundManager.SetButtons(true);
+                }
+                if (statusText != null) statusText.text = "<color=#FCA5A5><b>" + res.guest + "</b></color> joined! Choose 3 moves (0/3)";
+            }
+        }
+
+        // 2. If moves submitted, check if both are locked in
+        if (movesSubmitted && !simulationRunning)
+        {
+            if (res.bothSubmitted && res.p1Moves != null && res.p2Moves != null)
+            {
+                player1Moves = new List<int>(res.p1Moves);
+                player2Moves = new List<int>(res.p2Moves);
+
+                simulationRunning = true;
+                movesSubmitted = false;
+                if (statusText != null) statusText.text = "Both moves locked in! Simulating battle...";
+
+                if (roundManager != null)
+                {
+                    roundManager.StartSimulation();
+                }
+            }
+        }
+
+        return false;
+    }
+
+    void OnApplicationPause(bool paused)
+    {
+        if (!paused)
+        {
+            StartCoroutine(SyncRoomImmediate());
+        }
+    }
+
+    void OnApplicationFocus(bool hasFocus)
+    {
+        if (hasFocus)
+        {
+            StartCoroutine(SyncRoomImmediate());
         }
     }
 

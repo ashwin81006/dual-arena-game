@@ -6,13 +6,6 @@ using System.Collections.Generic;
 using TMPro;
 
 [System.Serializable]
-public class PlayerStat
-{
-    public string Username;
-    public int Wins;
-}
-
-[System.Serializable]
 public class WinRateData
 {
     public string Username;
@@ -24,6 +17,41 @@ public class MapData
 {
     public string MapName;
     public int TimesPlayed;
+    public int Wins;
+}
+
+[System.Serializable]
+public class PlayerSummaryData
+{
+    public string Username;
+    public int TotalMatches;
+    public int Wins;
+    public int Losses;
+    public float WinRate;
+    public int TotalRounds;
+    public int TotalDamageDealt;
+    public int TotalDamageTaken;
+    public string FavoriteMove;
+    public int FavoriteMoveCount;
+}
+
+[System.Serializable]
+public class MoveStatEntry
+{
+    public string MoveType;
+    public int UsageCount;
+    public int TotalDamage;
+    public float AvgDamage;
+}
+
+[System.Serializable]
+public class CombatStatsResponse
+{
+    public string Username;
+    public int TotalMoves;
+    public int TotalDamageDealt;
+    public int TotalDamageTaken;
+    public MoveStatEntry[] Moves;
 }
 
 [System.Serializable]
@@ -61,67 +89,6 @@ public class StatsUIManager : MonoBehaviour
 
     void SetupStatsSceneLayout()
     {
-        Canvas canvas = FindFirstObjectByType<Canvas>();
-        if (canvas == null) return;
-
-        // Center Title cleanly
-        Transform titleTr = canvas.transform.Find("Title");
-        if (titleTr != null)
-        {
-            RectTransform trt = titleTr.GetComponent<RectTransform>();
-            if (trt != null)
-            {
-                trt.anchoredPosition = new Vector2(0f, 390f);
-                trt.sizeDelta = new Vector2(1000f, 90f);
-            }
-            TextMeshProUGUI tTmp = titleTr.GetComponent<TextMeshProUGUI>();
-            if (tTmp != null)
-            {
-                tTmp.text = "OVERALL STATS";
-                tTmp.enableAutoSizing = true;
-                tTmp.fontSizeMin = 36;
-                tTmp.fontSizeMax = 56;
-            }
-        }
-
-        // Re-space only the active menu buttons cleanly (eliminates gap left by removed Tournament button)
-        var orderedButtons = new List<RectTransform>();
-        Button[] allBtns = canvas.GetComponentsInChildren<Button>(true);
-        string[] desiredOrder = { "top players", "match history", "win rate", "most played", "back" };
-
-        foreach (string key in desiredOrder)
-        {
-            foreach (Button btn in allBtns)
-            {
-                if (!btn.gameObject.activeSelf) continue;
-                if (resultsPanel != null && btn.transform.IsChildOf(resultsPanel.transform)) continue;
-
-                TextMeshProUGUI lbl = btn.GetComponentInChildren<TextMeshProUGUI>(true);
-                if (lbl != null && lbl.text.ToLowerInvariant().Contains(key))
-                {
-                    RectTransform rt = btn.GetComponent<RectTransform>();
-                    if (rt != null && !orderedButtons.Contains(rt))
-                    {
-                        orderedButtons.Add(rt);
-                    }
-                    break;
-                }
-            }
-        }
-
-        float[] yPositions = { 200f, 100f, 0f, -100f, -225f };
-        for (int i = 0; i < orderedButtons.Count && i < yPositions.Length; i++)
-        {
-            RectTransform rt = orderedButtons[i];
-            rt.localScale = Vector3.one;
-            rt.anchorMin = new Vector2(0.5f, 0.5f);
-            rt.anchorMax = new Vector2(0.5f, 0.5f);
-            rt.pivot = new Vector2(0.5f, 0.5f);
-            rt.anchoredPosition = new Vector2(0f, yPositions[i]);
-            rt.sizeDelta = new Vector2(460f, 76f);
-        }
-
-        // Normalize Results Panel + ScrollView + resultsText so long data renders neatly
         if (resultsPanel != null)
         {
             Image panelImg = resultsPanel.GetComponent<Image>();
@@ -130,39 +97,12 @@ public class StatsUIManager : MonoBehaviour
             resultsScrollRect = resultsPanel.GetComponentInChildren<ScrollRect>(true);
             if (resultsScrollRect != null)
             {
-                RectTransform svRt = resultsScrollRect.GetComponent<RectTransform>();
-                if (svRt != null)
-                {
-                    svRt.localScale = Vector3.one;
-                    svRt.anchorMin = new Vector2(0.5f, 0.5f);
-                    svRt.anchorMax = new Vector2(0.5f, 0.5f);
-                    svRt.pivot = new Vector2(0.5f, 0.5f);
-                    svRt.anchoredPosition = new Vector2(0f, 45f);
-                    svRt.sizeDelta = new Vector2(1180f, 680f);
-                }
-
                 Image svImg = resultsScrollRect.GetComponent<Image>();
                 if (svImg != null) svImg.color = new Color(0.10f, 0.12f, 0.16f, 0.95f);
 
-                if (resultsScrollRect.viewport != null)
-                {
-                    resultsScrollRect.viewport.anchorMin = Vector2.zero;
-                    resultsScrollRect.viewport.anchorMax = Vector2.one;
-                    resultsScrollRect.viewport.offsetMin = new Vector2(24f, 20f);
-                    resultsScrollRect.viewport.offsetMax = new Vector2(-36f, -20f);
-                }
-
                 if (resultsScrollRect.content != null)
                 {
-                    RectTransform cRt = resultsScrollRect.content;
-                    cRt.localScale = Vector3.one;
-                    cRt.anchorMin = new Vector2(0f, 1f);
-                    cRt.anchorMax = new Vector2(1f, 1f);
-                    cRt.pivot = new Vector2(0.5f, 1f);
-                    cRt.anchoredPosition = Vector2.zero;
-                    cRt.sizeDelta = new Vector2(0f, 0f);
-
-                    VerticalLayoutGroup vlg = cRt.GetComponent<VerticalLayoutGroup>();
+                    VerticalLayoutGroup vlg = resultsScrollRect.content.GetComponent<VerticalLayoutGroup>();
                     if (vlg != null)
                     {
                         vlg.padding = new RectOffset(20, 20, 16, 20);
@@ -177,19 +117,8 @@ public class StatsUIManager : MonoBehaviour
 
             if (resultsText != null)
             {
-                RectTransform rt = resultsText.GetComponent<RectTransform>();
-                if (rt != null)
-                {
-                    rt.localScale = Vector3.one;
-                    rt.sizeDelta = new Vector2(1060f, 0f);
-                }
-                resultsText.enableAutoSizing = false;
-                resultsText.fontSize = 30f;
-                resultsText.fontStyle = FontStyles.Normal;
-                resultsText.alignment = TextAlignmentOptions.TopLeft;
                 resultsText.textWrappingMode = TextWrappingModes.Normal;
                 resultsText.color = Color.white;
-                resultsText.lineSpacing = 12f;
 
                 ContentSizeFitter csf = resultsText.GetComponent<ContentSizeFitter>();
                 if (csf == null) csf = resultsText.gameObject.AddComponent<ContentSizeFitter>();
@@ -197,20 +126,8 @@ public class StatsUIManager : MonoBehaviour
                 csf.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
             }
 
-            // Center Back button below Scroll View inside resultsPanel and close panel smoothly
             foreach (Button btn in resultsPanel.GetComponentsInChildren<Button>(true))
             {
-                RectTransform brt = btn.GetComponent<RectTransform>();
-                if (brt != null)
-                {
-                    brt.localScale = Vector3.one;
-                    brt.anchorMin = new Vector2(0.5f, 0.5f);
-                    brt.anchorMax = new Vector2(0.5f, 0.5f);
-                    brt.pivot = new Vector2(0.5f, 0.5f);
-                    brt.anchoredPosition = new Vector2(0f, -385f);
-                    brt.sizeDelta = new Vector2(320f, 74f);
-                }
-
                 btn.onClick.RemoveAllListeners();
                 btn.onClick.AddListener(hidebak);
             }
@@ -229,30 +146,48 @@ public class StatsUIManager : MonoBehaviour
         }
     }
 
-    public void ShowTopPlayers() => StartCoroutine(TopPlayersRoutine());
+    public void ShowPlayerProfile() => StartCoroutine(PlayerProfileRoutine());
+    public void ShowPlayerSummary() => ShowPlayerProfile();
     public void ShowMatchHistory() => StartCoroutine(MatchHistoryRoutine());
     public void ShowMostPlayedMap() => StartCoroutine(MapRoutine());
-    public void ShowWinRate() => StartCoroutine(WinRateRoutine());
+    public void ShowCombatStats() => StartCoroutine(CombatStatsRoutine());
 
-    IEnumerator TopPlayersRoutine()
+    string GetLoggedInUsername()
     {
-        DisplayFormattedResults("<b>TOP PLAYERS</b>\n\nLoading...");
-        yield return StartCoroutine(api.GetTopPlayers());
+        return !string.IsNullOrEmpty(GameData.currentUser) ? GameData.currentUser : GameData.myUsername;
+    }
 
-        PlayerStat[] players = JsonHelper.FromJson<PlayerStat>(api.topPlayersJSON);
-        string text = "<b>TOP PLAYERS</b>\n\n";
+    IEnumerator PlayerProfileRoutine()
+    {
+        string myUser = GetLoggedInUsername();
+        DisplayFormattedResults("<b>PLAYER PROFILE</b>\n\nLoading...");
+        yield return StartCoroutine(api.GetPlayerSummary(myUser));
 
-        if (players == null || players.Length == 0)
+        PlayerSummaryData data = JsonUtility.FromJson<PlayerSummaryData>(api.playerSummaryJSON);
+        string text = "<b>PLAYER PROFILE</b>\n\n";
+
+        if (data == null || string.IsNullOrEmpty(data.Username))
         {
-            text += "No player wins recorded yet.";
+            text += "No profile data available yet.";
         }
         else
         {
-            for (int i = 0; i < players.Length; i++)
-            {
-                string winWord = players[i].Wins == 1 ? "Win" : "Wins";
-                text += "#" + (i + 1) + "    <b>" + players[i].Username + "</b>  —  " + players[i].Wins + " " + winWord + "\n";
-            }
+            string rank = "Beginner";
+            if (data.WinRate >= 70f && data.TotalMatches > 0) rank = "Pro Player";
+            else if (data.WinRate >= 50f && data.TotalMatches > 0) rank = "Intermediate";
+
+            string favMove = !string.IsNullOrEmpty(data.FavoriteMove)
+                ? data.FavoriteMove + " (" + data.FavoriteMoveCount + "x)"
+                : "No moves recorded";
+
+            text += "<b>Username:</b>  " + data.Username + "\n";
+            text += "<b>Matches Played:</b>  " + data.TotalMatches + "\n";
+            text += "<b>Wins:</b>  <color=#4ADE80>" + data.Wins + "</color>   |   <b>Losses:</b>  <color=#FCA5A5>" + data.Losses + "</color>\n";
+            text += "<b>Win Rate:</b>  " + data.WinRate.ToString("0.0") + "%\n";
+            text += "<b>Rounds Fought:</b>  " + data.TotalRounds + "\n";
+            text += "<b>Favorite Move:</b>  " + favMove + "\n";
+            text += "<b>Damage Dealt:</b>  " + data.TotalDamageDealt + " HP   |   <b>Damage Taken:</b>  " + data.TotalDamageTaken + " HP\n\n";
+            text += "<b>Rank:</b>  " + rank;
         }
 
         DisplayFormattedResults(text);
@@ -260,15 +195,18 @@ public class StatsUIManager : MonoBehaviour
 
     IEnumerator MatchHistoryRoutine()
     {
-        DisplayFormattedResults("<b>MATCH HISTORY</b>\n\nLoading...");
-        yield return StartCoroutine(api.GetMatchHistory());
+        string myUser = GetLoggedInUsername();
+        DisplayFormattedResults("<b>YOUR MATCH HISTORY</b>\n\nLoading...");
+        yield return StartCoroutine(api.GetMatchHistory(myUser));
 
         MatchDataUI[] matches = JsonHelper.FromJson<MatchDataUI>(api.matchHistoryJSON);
-        string text = "<b>MATCH HISTORY</b>\n\n";
+        string text = !string.IsNullOrEmpty(myUser)
+            ? "<b>YOUR MATCH HISTORY (" + myUser + ")</b>\n\n"
+            : "<b>YOUR MATCH HISTORY</b>\n\n";
 
         if (matches == null || matches.Length == 0)
         {
-            text += "No matches played yet.";
+            text += "You have not completed any matches yet.";
         }
         else
         {
@@ -276,7 +214,12 @@ public class StatsUIManager : MonoBehaviour
             {
                 var m = matches[i];
                 string mapInfo = !string.IsNullOrEmpty(m.MapName) ? "  (" + m.MapName + ")" : "";
-                text += "#" + (i + 1) + "    <b>" + m.Player1 + "</b> vs <b>" + m.Player2 + "</b>  —  Winner: <b>" + m.Winner + "</b>" + mapInfo + "\n";
+                bool won = !string.IsNullOrEmpty(myUser) && string.Equals(m.Winner, myUser, System.StringComparison.OrdinalIgnoreCase);
+                string badge = !string.IsNullOrEmpty(myUser)
+                    ? (won ? "<color=#4ADE80><b>[WIN]</b></color> " : "<color=#FCA5A5><b>[LOSS]</b></color> ")
+                    : "";
+
+                text += "#" + (i + 1) + "  " + badge + "<b>" + m.Player1 + "</b> vs <b>" + m.Player2 + "</b>  —  Winner: <b>" + m.Winner + "</b>" + mapInfo + "\n";
             }
         }
 
@@ -285,48 +228,60 @@ public class StatsUIManager : MonoBehaviour
 
     IEnumerator MapRoutine()
     {
-        DisplayFormattedResults("<b>MOST PLAYED MAPS</b>\n\nLoading...");
-        yield return StartCoroutine(api.GetMostPlayedMap());
+        string myUser = GetLoggedInUsername();
+        DisplayFormattedResults("<b>YOUR PLAYED MAPS</b>\n\nLoading...");
+        yield return StartCoroutine(api.GetMostPlayedMap(myUser));
 
         MapData[] maps = JsonHelper.FromJson<MapData>(api.mostPlayedMapJSON);
-        string text = "<b>MOST PLAYED MAPS</b>\n\n";
+        string text = !string.IsNullOrEmpty(myUser)
+            ? "<b>YOUR PLAYED MAPS (" + myUser + ")</b>\n\n"
+            : "<b>YOUR PLAYED MAPS</b>\n\n";
 
         if (maps == null || maps.Length == 0)
         {
-            text += "No map stats available yet.";
+            text += "You haven't played on any maps yet.";
         }
         else
         {
             for (int i = 0; i < maps.Length; i++)
             {
                 string matchWord = maps[i].TimesPlayed == 1 ? "Match" : "Matches";
-                text += "#" + (i + 1) + "    <b>" + maps[i].MapName + "</b>  —  " + maps[i].TimesPlayed + " " + matchWord + "\n";
+                string winWord = maps[i].Wins == 1 ? "Win" : "Wins";
+                text += "#" + (i + 1) + "    <b>" + maps[i].MapName + "</b>  —  " + maps[i].TimesPlayed + " " + matchWord + "  (" + maps[i].Wins + " " + winWord + ")\n";
             }
         }
 
         DisplayFormattedResults(text);
     }
 
-    IEnumerator WinRateRoutine()
+    IEnumerator CombatStatsRoutine()
     {
-        DisplayFormattedResults("<b>WIN RATE LEADERBOARD</b>\n\nLoading...");
-        yield return StartCoroutine(api.GetWinRate());
+        string myUser = GetLoggedInUsername();
+        DisplayFormattedResults("<b>YOUR COMBAT STATS</b>\n\nLoading...");
+        yield return StartCoroutine(api.GetCombatStats(myUser));
 
-        WinRateData[] data = JsonHelper.FromJson<WinRateData>(api.winRateJSON);
-        string text = "<b>WIN RATE LEADERBOARD</b>\n\n";
+        CombatStatsResponse data = JsonUtility.FromJson<CombatStatsResponse>(api.combatStatsJSON);
+        string text = !string.IsNullOrEmpty(myUser)
+            ? "<b>YOUR COMBAT STATS (" + myUser + ")</b>\n\n"
+            : "<b>YOUR COMBAT STATS</b>\n\n";
 
-        if (data == null || data.Length == 0)
+        if (data == null || (data.TotalMoves == 0 && data.TotalDamageDealt == 0 && data.TotalDamageTaken == 0))
         {
-            text += "No win rate data available.";
+            text += "No combat moves recorded for you yet.";
+            DisplayFormattedResults(text);
+            yield break;
         }
-        else
-        {
-            var sorted = new List<WinRateData>(data);
-            sorted.Sort((a, b) => b.WinRate.CompareTo(a.WinRate));
 
-            for (int i = 0; i < sorted.Count; i++)
+        text += "<b>Damage Dealt:</b>  " + data.TotalDamageDealt + " HP   |   <b>Damage Taken:</b>  " + data.TotalDamageTaken + " HP\n";
+        text += "<b>Total Moves Used:</b>  " + data.TotalMoves + "\n\n";
+
+        if (data.Moves != null && data.Moves.Length > 0)
+        {
+            text += "<b>MOVE BREAKDOWN</b>\n";
+            foreach (var mv in data.Moves)
             {
-                text += "#" + (i + 1) + "    <b>" + sorted[i].Username + "</b>  —  " + sorted[i].WinRate.ToString("0.0") + "%\n";
+                float pct = data.TotalMoves > 0 ? (mv.UsageCount * 100f / data.TotalMoves) : 0f;
+                text += "• <b>" + mv.MoveType + "</b>:  " + mv.UsageCount + " (" + pct.ToString("0.0") + "%)  —  " + mv.TotalDamage + " total dmg  (" + mv.AvgDamage.ToString("0.0") + " avg)\n";
             }
         }
 
@@ -336,7 +291,7 @@ public class StatsUIManager : MonoBehaviour
     public void goos() => SceneManager.LoadScene("StatsScene");
     public void gops() => SceneManager.LoadScene("StatLogin");
     public void gobak() => SceneManager.LoadScene("MainMenu");
-    public void gobak2() => SceneManager.LoadScene("PreStat");
+    public void gobak2() => SceneManager.LoadScene("MainMenu");
     public void hidebak()
     {
         if (resultsPanel != null) resultsPanel.SetActive(false);
