@@ -167,16 +167,6 @@ const swaggerSpec = {
                 }
             }
         },
-        "/online/room/list": {
-            get: {
-                tags: ["Online 1v1"],
-                summary: "List all open 1v1 rooms waiting for an opponent",
-                security: [{ bearerAuth: [] }],
-                responses: {
-                    200: { description: "Array of waiting rooms" }
-                }
-            }
-        },
         "/online/room/status/{roomCode}": {
             get: {
                 tags: ["Online 1v1"],

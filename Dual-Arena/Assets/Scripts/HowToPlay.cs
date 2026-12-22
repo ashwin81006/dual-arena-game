@@ -53,13 +53,6 @@ public class HowToPlay : MonoBehaviour
         tmp.color = Color.white;
     }
 
-    public void OpenPanel()
-    {
-        NormalizePanelLayout();
-        if (panel != null) panel.SetActive(true);
-        if (rulesText != null && rulesText != leftText) rulesText.text = "";
-    }
-
     public void ClosePanel()
     {
         if (panel != null) panel.SetActive(false);
@@ -108,16 +101,5 @@ public class HowToPlay : MonoBehaviour
     public void Show1v1Rules()
     {
         StartCoroutine(LoadRules("1v1"));
-    }
-
-    public void BackGo()
-    {
-        if (rrule != null) rrule.text = "Rules";
-        if (rulesText != null && rulesText != leftText) rulesText.text = "Rules";
-
-        if (BackBtn != null) BackBtn.SetActive(false);
-        if (panel != null) panel.SetActive(false);
-        if (leftText != null) leftText.gameObject.SetActive(false);
-        if (rightText != null) rightText.gameObject.SetActive(false);
     }
 }

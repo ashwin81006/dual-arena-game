@@ -107,22 +107,6 @@ router.post("/room/join", (req, res) => {
     res.json({ success: true, room });
 });
 
-// LIST OPEN ROOMS
-router.get("/room/list", (req, res) => {
-    const list = [];
-    for (const room of rooms.values()) {
-        if (room.status === "waiting") {
-            list.push({
-                roomCode: room.roomCode,
-                host: room.host,
-                mapId: room.mapId,
-                createdAt: room.createdAt
-            });
-        }
-    }
-    res.json(list);
-});
-
 // GET ROOM STATUS
 router.get("/room/status/:roomCode", (req, res) => {
     const roomCode = req.params.roomCode.toString().trim();

@@ -517,8 +517,8 @@ MonoBehaviour:
   nextMatchButton: {fileID: 871972907}
   MapSelectButton: {fileID: 1633107888}
   mainMenuButton: {fileID: 505158525}
-  player1NameText: {fileID: 1142214571}
-  player2NameText: {fileID: 327349402}
+  player1NameText: {fileID: 1375157573}
+  player2NameText: {fileID: 952868878}
   p1MoveText: {fileID: 1142214571}
   p2MoveText: {fileID: 327349402}
   player1HPText: {fileID: 1375157573}
@@ -1287,7 +1287,8 @@ MonoBehaviour:
     disconnectedUser: 
   lastPlayerStatsJSON: 
   lastMoveJSON: 
-  topPlayersJSON: 
+  playerSummaryJSON: 
+  combatStatsJSON: 
   matchHistoryJSON: 
   mostPlayedMapJSON: 
   winRateJSON: 
