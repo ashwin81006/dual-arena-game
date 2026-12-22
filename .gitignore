@@ -1,14 +1,37 @@
 # Unity
 Dual-Arena/Library/
 Dual-Arena/Temp/
-Dual-Arena/Logs/
-Dual-Arena/UserSettings/
+Dual-Arena/Obj/
 Dual-Arena/Build/
 Dual-Arena/Builds/
+Dual-Arena/Logs/
+Dual-Arena/UserSettings/
+Dual-Arena/MemoryCaptures/
+Dual-Arena/Recordings/
+Dual-Arena/.utmp/
+Dual-Arena/.vs/
+Dual-Arena/.gradle/
+*_BurstDebugInformation_DoNotShip/
+*_BackUpThisFolder_ButDontShipIt_WithYourGame/
 
-# Node
+# Exported builds & dist artifacts
+dist/
+build/
+*.apk
+*.aab
+*.obb
+*.symbols.zip
+*.exe
+*.app
+*.dmg
+
+# Node & Vercel
 node_modules/
 .env
+.env.*
+!.env.example
+.vercel/
+
 # OS
 .DS_Store
 Thumbs.db
