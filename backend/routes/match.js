@@ -6,9 +6,9 @@ const { verifyToken } = require("../middleware/auth");
 // Protect all match write endpoints with JWT auth
 router.use(verifyToken);
 
-router.post("/saveMatch", (req, res) => {
+router.post("/saveMatch", async (req, res) => {
     const { player1, player2, winner, mapId, rounds } = req.body;
-    const fixedMapId = (parseInt(mapId) || 0) + 1;
+    const fixedMapId = (parseInt(mapId, 10) || 0) + 1;
 
     let parsedRounds;
     try {
@@ -18,112 +18,100 @@ router.post("/saveMatch", (req, res) => {
     }
 
     const roundList = Array.isArray(parsedRounds.rounds) ? parsedRounds.rounds : [];
-    const getUserQuery = "SELECT UserID FROM Users WHERE Username = ?";
+    const getUserQuery = 'SELECT UserID AS "UserID" FROM Users WHERE Username = $1';
 
-    // 1. Get user IDs
-    db.query(getUserQuery, [player1], (err, p1Res) => {
-        if (err || !p1Res || p1Res.length === 0) return res.send({ success: false, message: "Player 1 not found" });
+    try {
+        const p1Res = await db.query(getUserQuery, [player1]);
+        if (!p1Res.rows.length) return res.send({ success: false, message: "Player 1 not found" });
 
-        db.query(getUserQuery, [player2], (err, p2Res) => {
-            if (err || !p2Res || p2Res.length === 0) return res.send({ success: false, message: "Player 2 not found" });
+        const p2Res = await db.query(getUserQuery, [player2]);
+        if (!p2Res.rows.length) return res.send({ success: false, message: "Player 2 not found" });
 
-            db.query(getUserQuery, [winner], (err, wRes) => {
-                if (err || !wRes || wRes.length === 0) return res.send({ success: false, message: "Winner not found" });
+        const wRes = await db.query(getUserQuery, [winner]);
+        if (!wRes.rows.length) return res.send({ success: false, message: "Winner not found" });
 
-                const p1ID = p1Res[0].UserID;
-                const p2ID = p2Res[0].UserID;
-                const wID = wRes[0].UserID;
+        const p1ID = p1Res.rows[0].UserID;
+        const p2ID = p2Res.rows[0].UserID;
+        const wID = wRes.rows[0].UserID;
 
-                // 2. Insert match
-                const insertMatch = `
-                    INSERT INTO Matches (Player1ID, Player2ID, WinnerID, MapID)
-                    VALUES (?, ?, ?, ?)
-                `;
+        const matchRes = await db.query(
+            'INSERT INTO Matches (Player1ID, Player2ID, WinnerID, MapID) VALUES ($1, $2, $3, $4) RETURNING MatchID AS "MatchID"',
+            [p1ID, p2ID, wID, fixedMapId]
+        );
+        const matchId = matchRes.rows[0].MatchID;
 
-                db.query(insertMatch, [p1ID, p2ID, wID, fixedMapId], (err, result) => {
-                    if (err) {
-                        console.log(err);
-                        return res.send({ success: false });
-                    }
+        // Update MapStats
+        const p1Win = wID === p1ID ? 1 : 0;
+        const p2Win = wID === p2ID ? 1 : 0;
+        await db.query(
+            `INSERT INTO MapStats (MapID, TotalMatchesPlayed, Player1Wins, Player2Wins)
+             VALUES ($1, 1, $2, $3)
+             ON CONFLICT (MapID) DO UPDATE SET
+                 TotalMatchesPlayed = MapStats.TotalMatchesPlayed + 1,
+                 Player1Wins = MapStats.Player1Wins + $2,
+                 Player2Wins = MapStats.Player2Wins + $3`,
+            [fixedMapId, p1Win, p2Win]
+        );
 
-                    const matchId = result.insertId;
+        // Update PlayerStats once per unique participant
+        const uniquePlayerIds = p1ID === p2ID ? [p1ID] : [p1ID, p2ID];
+        for (const uid of uniquePlayerIds) {
+            const won = uid === wID ? 1 : 0;
+            const lost = uid !== wID ? 1 : 0;
+            await db.query(
+                `INSERT INTO PlayerStats (UserID, TotalMatches, Wins, Losses)
+                 VALUES ($1, 1, $2, $3)
+                 ON CONFLICT (UserID) DO UPDATE SET
+                     TotalMatches = PlayerStats.TotalMatches + 1,
+                     Wins = PlayerStats.Wins + $2,
+                     Losses = PlayerStats.Losses + $3`,
+                [uid, won, lost]
+            );
+        }
 
-                    // 3. Update MapStats
-                    const updateMap = `
-                        UPDATE MapStats
-                        SET
-                            TotalMatchesPlayed = TotalMatchesPlayed + 1,
-                            Player1Wins = Player1Wins + IF(? = ?, 1, 0),
-                            Player2Wins = Player2Wins + IF(? = ?, 1, 0)
-                        WHERE MapID = ?
-                    `;
+        // Insert Rounds + Moves
+        const userIdCache = new Map([[player1, p1ID], [player2, p2ID], [winner, wID]]);
+        for (const round of roundList) {
+            const roundRes = await db.query(
+                'INSERT INTO Rounds (MatchID, RoundNumber) VALUES ($1, $2) RETURNING RoundID AS "RoundID"',
+                [matchId, round.roundNumber]
+            );
+            const roundId = roundRes.rows[0].RoundID;
+            const moveList = Array.isArray(round.moves) ? round.moves : [];
 
-                    db.query(updateMap, [wID, p1ID, wID, p2ID, fixedMapId]);
+            for (const move of moveList) {
+                let playerID = userIdCache.get(move.player);
+                if (!playerID) {
+                    const uRes = await db.query(getUserQuery, [move.player]);
+                    if (!uRes.rows.length) continue;
+                    playerID = uRes.rows[0].UserID;
+                    userIdCache.set(move.player, playerID);
+                }
 
-                    // 4. Update PlayerStats (ONLY ONCE)
-                    const updatePlayerStats = `
-                        UPDATE PlayerStats
-                        SET
-                            TotalMatches = TotalMatches + 1,
-                            Wins = Wins + IF(UserID = ?, 1, 0),
-                            Losses = Losses + IF(UserID != ?, 1, 0)
-                        WHERE UserID IN (?, ?)
-                    `;
+                const dmg = Number(move.damage) || 0;
+                await db.query(
+                    "INSERT INTO Moves (RoundID, PlayerID, MoveType, DamageDealt) VALUES ($1, $2, $3, $4)",
+                    [roundId, playerID, move.move, dmg]
+                );
 
-                    db.query(updatePlayerStats, [wID, wID, p1ID, p2ID]);
+                await db.query(
+                    "UPDATE PlayerStats SET TotalDamageDealt = TotalDamageDealt + $1 WHERE UserID = $2",
+                    [dmg, playerID]
+                );
 
-                    // 5. Insert Rounds + Moves
-                    roundList.forEach((round) => {
-                        const insertRound = `
-                            INSERT INTO Rounds (MatchID, RoundNumber)
-                            VALUES (?, ?)
-                        `;
+                const opponentID = playerID === p1ID ? p2ID : p1ID;
+                await db.query(
+                    "UPDATE PlayerStats SET TotalDamageTaken = TotalDamageTaken + $1 WHERE UserID = $2",
+                    [dmg, opponentID]
+                );
+            }
+        }
 
-                        db.query(insertRound, [matchId, round.roundNumber], (err, roundResult) => {
-                            if (err) return console.log(err);
-
-                            const roundId = roundResult.insertId;
-                            const moveList = Array.isArray(round.moves) ? round.moves : [];
-
-                            moveList.forEach((move) => {
-                                db.query(getUserQuery, [move.player], (err, userRes) => {
-                                    if (err || !userRes || userRes.length === 0) return;
-
-                                    const playerID = userRes[0].UserID;
-                                    const insertMove = `
-                                        INSERT INTO Moves (RoundID, PlayerID, MoveType, DamageDealt)
-                                        VALUES (?, ?, ?, ?)
-                                    `;
-
-                                    db.query(insertMove, [
-                                        roundId,
-                                        playerID,
-                                        move.move,
-                                        move.damage
-                                    ]);
-
-                                    db.query(`
-                                        UPDATE PlayerStats
-                                        SET TotalDamageDealt = TotalDamageDealt + ?
-                                        WHERE UserID = ?
-                                    `, [move.damage, playerID]);
-
-                                    const opponentID = (playerID === p1ID) ? p2ID : p1ID;
-                                    db.query(`
-                                        UPDATE PlayerStats
-                                        SET TotalDamageTaken = TotalDamageTaken + ?
-                                        WHERE UserID = ?
-                                    `, [move.damage, opponentID]);
-                                });
-                            });
-                        });
-                    });
-
-                    res.send({ success: true, matchId: matchId });
-                });
-            });
-        });
-    });
+        res.send({ success: true, matchId });
+    } catch (err) {
+        console.error("SAVE MATCH ERROR:", err);
+        res.send({ success: false });
+    }
 });
 
 module.exports = router;

@@ -1,36 +1,50 @@
-const mysql = require("mysql2");
+const { Pool } = require("pg");
 
-const poolConfig = {
-    host: process.env.DB_HOST || "localhost",
-    port: Number(process.env.DB_PORT) || 3306,
-    user: process.env.DB_USER || "ashwin",
-    password: process.env.DB_PASSWORD || "ashwin123",
-    database: process.env.DB_NAME || "DuelArenaDB",
-    waitForConnections: true,
-    connectionLimit: 10,
-    queueLimit: 0,
-    enableKeepAlive: true,
-    keepAliveInitialDelay: 10000
-};
+const connectionString = process.env.DATABASE_URL;
+const useSsl = process.env.DB_SSL === "true" ||
+    (connectionString && (connectionString.includes("sslmode=require") || connectionString.includes("neon.tech")));
 
-if (process.env.DB_SSL === "true") {
-    poolConfig.ssl = { rejectUnauthorized: false };
-}
-
-const db = mysql.createPool(poolConfig);
-
-db.getConnection((err, connection) => {
-    if (err) {
-        console.error("❌ MySQL Pool Error:", err.message);
-    } else {
-        console.log("MySQL Pool Connected");
-        connection.query("ALTER TABLE Users MODIFY COLUMN Password VARCHAR(255)", (alterErr) => {
-            if (alterErr) {
-                console.warn("⚠️ Users.Password schema check:", alterErr.message);
-            }
-            connection.release();
-        });
+const poolConfig = connectionString
+    ? {
+        connectionString,
+        max: Number(process.env.DB_POOL_MAX) || 10,
+        idleTimeoutMillis: 30000,
+        connectionTimeoutMillis: 10000,
+        ...(useSsl ? { ssl: { rejectUnauthorized: false } } : {})
     }
+    : {
+        host: process.env.DB_HOST || "localhost",
+        port: Number(process.env.DB_PORT) || 5432,
+        user: process.env.DB_USER || "postgres",
+        password: process.env.DB_PASSWORD || "postgres",
+        database: process.env.DB_NAME || "DuelArenaDB",
+        max: Number(process.env.DB_POOL_MAX) || 10,
+        idleTimeoutMillis: 30000,
+        connectionTimeoutMillis: 10000,
+        ...(useSsl ? { ssl: { rejectUnauthorized: false } } : {})
+    };
+
+const pool = new Pool(poolConfig);
+
+pool.on("error", (err) => {
+    console.error("Unexpected PostgreSQL pool error:", err.message);
 });
 
-module.exports = db;
+pool.connect()
+    .then(async (client) => {
+        console.log("PostgreSQL Pool Connected");
+        try {
+            await client.query("ALTER TABLE Users ALTER COLUMN Password TYPE VARCHAR(255)");
+        } catch (err) {
+            if (err.code !== "42P01") {
+                console.warn("⚠️ Users.Password schema check:", err.message);
+            }
+        } finally {
+            client.release();
+        }
+    })
+    .catch((err) => {
+        console.error("❌ PostgreSQL Pool Error:", err.message);
+    });
+
+module.exports = pool;

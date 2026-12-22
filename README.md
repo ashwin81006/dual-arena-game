@@ -1,6 +1,6 @@
 # Duel Arena (Online 1v1 Multiplayer)
 
-A 2D turn-based arena fighting game built with **Unity 6 (URP)**, **Node.js (Express 5)**, and **MySQL**, featuring real-time online 1v1 duels across **PC** and **Android**, secret simultaneous move selection, disconnect/forfeit handling, Swagger API documentation, and player-scoped match analytics.
+A 2D turn-based arena fighting game built with **Unity 6 (URP)**, **Node.js (Express 5)**, and **PostgreSQL (Neon-ready)**, featuring real-time online 1v1 duels across **PC** and **Android**, secret simultaneous move selection, disconnect/forfeit handling, Swagger API documentation, and player-scoped match analytics.
 
 ---
 
@@ -66,21 +66,21 @@ dual-arena-game/
 │   │   ├── rules.js            # /rules/:type, /rules/rules
 │   │   └── stats.js            # /stats/playerSummary/:u, /stats/combatStats/:u, /stats/matchHistory, /stats/mostPlayedMap
 │   ├── config.js               # Environment / JWT secret validation
-│   ├── db.js                   # MySQL connection pool
+│   ├── db.js                   # PostgreSQL connection pool (Neon & local PG)
 │   ├── server.js               # Express app entry point + /health + /api-docs
 │   └── swagger.js              # OpenAPI 3.0.3 specification
 └── database/
-    └── database.sql            # MySQL schema & stored procedures
+    └── database.sql            # PostgreSQL schema & seed data
 ```
 
 ---
 
 ## Setup & Running Locally
 
-### 1. Database Setup
-Import the schema into MySQL:
+### 1. Database Setup (Neon or Local PostgreSQL)
+Run [database/database.sql](database/database.sql) in the **Neon SQL Editor**, or via `psql`:
 ```bash
-mysql -u root -p < database/database.sql
+psql "$DATABASE_URL" -f database/database.sql
 ```
 
 ### 2. Backend Configuration & Start
@@ -90,13 +90,9 @@ PORT=3000
 NODE_ENV=development
 ENABLE_SWAGGER=true
 JWT_SECRET=replace-with-a-strong-random-secret
-DB_HOST=localhost
-DB_PORT=3306
-DB_USER=your_mysql_user
-DB_PASSWORD=your_mysql_password
-DB_NAME=DuelArenaDB
-DB_SSL=false
+DATABASE_URL=postgresql://user:password@ep-example.region.aws.neon.tech/neondb?sslmode=require
 ```
+For local PostgreSQL instead of `DATABASE_URL`, set `DB_HOST`, `DB_PORT=5432`, `DB_USER`, `DB_PASSWORD`, `DB_NAME=DuelArenaDB`, and `DB_SSL=false`.
 
 Install dependencies and run the backend:
 ```bash
