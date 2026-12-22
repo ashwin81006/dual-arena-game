@@ -7,7 +7,6 @@ using UnityEngine;
 public static class AppBrandingUtility
 {
     private const string IconPath = "Assets/Art/AppIcon.png";
-    private const string SplashPath = "Assets/Art/SplashScreen.png";
 
     static AppBrandingUtility()
     {
@@ -17,12 +16,14 @@ public static class AppBrandingUtility
     static void ApplyIfUnset()
     {
         Texture2D iconTex = AssetDatabase.LoadAssetAtPath<Texture2D>(IconPath);
-        Sprite splashSprite = AssetDatabase.LoadAssetAtPath<Sprite>(SplashPath);
-        if (iconTex == null || splashSprite == null) return;
+        Sprite iconSprite = AssetDatabase.LoadAssetAtPath<Sprite>(IconPath);
+        if (iconTex == null || iconSprite == null) return;
 
         Texture2D[] standaloneIcons = PlayerSettings.GetIcons(NamedBuildTarget.Standalone, IconKind.Application);
         bool needsIcon = standaloneIcons == null || standaloneIcons.Length == 0 || standaloneIcons[0] != iconTex;
-        bool needsSplash = PlayerSettings.SplashScreen.background != splashSprite;
+        PlayerSettings.SplashScreenLogo[] logos = PlayerSettings.SplashScreen.logos;
+        bool needsSplash = PlayerSettings.SplashScreen.background != null
+            || logos == null || logos.Length != 1 || logos[0].logo != iconSprite;
 
         if (needsIcon || needsSplash)
         {
@@ -34,14 +35,13 @@ public static class AppBrandingUtility
     public static void ApplyBranding()
     {
         EnsureSpriteImport(IconPath, 1024);
-        EnsureSpriteImport(SplashPath, 2048);
 
         Texture2D iconTex = AssetDatabase.LoadAssetAtPath<Texture2D>(IconPath);
-        Sprite splashSprite = AssetDatabase.LoadAssetAtPath<Sprite>(SplashPath);
+        Sprite iconSprite = AssetDatabase.LoadAssetAtPath<Sprite>(IconPath);
 
-        if (iconTex == null || splashSprite == null)
+        if (iconTex == null || iconSprite == null)
         {
-            Debug.LogWarning("[AppBrandingUtility] Missing AppIcon.png or SplashScreen.png in Assets/Art.");
+            Debug.LogWarning("[AppBrandingUtility] Missing AppIcon.png in Assets/Art.");
             return;
         }
 
@@ -57,16 +57,21 @@ public static class AppBrandingUtility
         }
         PlayerSettings.SetPlatformIcons(NamedBuildTarget.Android, UnityEditor.Android.AndroidPlatformIconKind.Adaptive, adaptiveIcons);
 
-        // Splash Screen (PC & Mobile)
+        // Clean minimal Splash Screen: AppIcon centered on dark background, zero text
         PlayerSettings.SplashScreen.show = true;
         PlayerSettings.SplashScreen.showUnityLogo = false;
         PlayerSettings.SplashScreen.backgroundColor = new Color(0.04f, 0.05f, 0.08f, 1f);
-        PlayerSettings.SplashScreen.background = splashSprite;
-        PlayerSettings.SplashScreen.backgroundPortrait = splashSprite;
+        PlayerSettings.SplashScreen.background = null;
+        PlayerSettings.SplashScreen.backgroundPortrait = null;
         PlayerSettings.SplashScreen.drawMode = PlayerSettings.SplashScreen.DrawMode.AllSequential;
+        PlayerSettings.SplashScreen.animationMode = PlayerSettings.SplashScreen.AnimationMode.Static;
+        PlayerSettings.SplashScreen.logos = new[]
+        {
+            PlayerSettings.SplashScreenLogo.Create(2f, iconSprite)
+        };
 
         AssetDatabase.SaveAssets();
-        Debug.Log("[AppBrandingUtility] Applied Duel Arena App Icon (PC & Android) and Splash Screen.");
+        Debug.Log("[AppBrandingUtility] Applied clean App Icon (PC & Android) and centered AppIcon Splash Screen.");
     }
 
     static void EnsureSpriteImport(string path, int maxSize)

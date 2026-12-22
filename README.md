@@ -52,7 +52,7 @@ dual-arena-game/
 ├── Dual-Arena/                 # Unity 6 (6000.3.8f1) URP 2D project
 │   ├── Assets/
 │   │   ├── Animation/          # Knight & Orc combat/idle/hit/death animations
-│   │   ├── Art/                # Arena backgrounds, sprites, AppIcon, SplashScreen
+│   │   ├── Art/                # Arena backgrounds, sprites, and AppIcon
 │   │   ├── Editor/             # SceneScalerUtility (Tools menu)
 │   │   ├── Scenes/             # LoginScreen, MainMenu, 1v1Room, MapSelection, DualScene, StatsScene, etc.
 │   │   └── Scripts/            # APIManager, RoundManager, MoveSelectionManager, StatsUIManager, etc.
