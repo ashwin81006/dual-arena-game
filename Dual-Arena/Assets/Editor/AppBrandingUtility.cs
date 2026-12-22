@@ -45,9 +45,15 @@ public static class AppBrandingUtility
             return;
         }
 
-        // Default & PC Standalone icons
+        // Default & PC Standalone icons (populate exact required slot count per target)
         PlayerSettings.SetIcons(NamedBuildTarget.Unknown, new[] { iconTex }, IconKind.Application);
-        PlayerSettings.SetIcons(NamedBuildTarget.Standalone, new[] { iconTex }, IconKind.Application);
+        int[] standaloneSizes = PlayerSettings.GetIconSizes(NamedBuildTarget.Standalone, IconKind.Application);
+        Texture2D[] standaloneIcons = new Texture2D[standaloneSizes.Length];
+        for (int i = 0; i < standaloneIcons.Length; i++)
+        {
+            standaloneIcons[i] = iconTex;
+        }
+        PlayerSettings.SetIcons(NamedBuildTarget.Standalone, standaloneIcons, IconKind.Application);
 
         // Android Adaptive icons
         PlatformIcon[] adaptiveIcons = PlayerSettings.GetPlatformIcons(NamedBuildTarget.Android, UnityEditor.Android.AndroidPlatformIconKind.Adaptive);
