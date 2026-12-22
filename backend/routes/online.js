@@ -1,10 +1,64 @@
 const express = require("express");
 const router = express.Router();
-const { verifyToken } = require("../middleware/auth");
 const os = require("os");
+const db = require("../db");
+const { verifyToken } = require("../middleware/auth");
 
-// In-memory state for active rooms
-const rooms = new Map();
+const ROOM_TTL_MINUTES = 30;
+const HEARTBEAT_TIMEOUT_SECONDS = 60;
+
+let roomsTableReadyPromise = null;
+
+function ensureRoomsTable() {
+    if (!roomsTableReadyPromise) {
+        roomsTableReadyPromise = db.query(`
+            CREATE TABLE IF NOT EXISTS Rooms (
+                RoomCode VARCHAR(10) PRIMARY KEY,
+                Host VARCHAR(50) NOT NULL,
+                Guest VARCHAR(50) NULL,
+                MapID INT NOT NULL DEFAULT 0,
+                Status VARCHAR(30) NOT NULL DEFAULT 'waiting',
+                CurrentRound INT NOT NULL DEFAULT 1,
+                P1Moves JSONB NULL,
+                P2Moves JSONB NULL,
+                P1HP INT NOT NULL DEFAULT 100,
+                P2HP INT NOT NULL DEFAULT 100,
+                Winner VARCHAR(50) NULL,
+                DisconnectedUser VARCHAR(50) NULL,
+                CreatedAt TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                HostLastSeen TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                GuestLastSeen TIMESTAMPTZ NULL
+            )
+        `).catch((err) => {
+            roomsTableReadyPromise = null;
+            throw err;
+        });
+    }
+    return roomsTableReadyPromise;
+}
+
+function formatRoomRow(r) {
+    if (!r) return null;
+    const bothSubmitted = !!(r.p1moves && r.p2moves);
+    return {
+        roomCode: r.roomcode,
+        host: r.host,
+        guest: r.guest || null,
+        mapId: Number(r.mapid) || 0,
+        status: r.status,
+        currentRound: Number(r.currentround) || 1,
+        hostSubmitted: !!r.p1moves,
+        guestSubmitted: !!r.p2moves,
+        bothSubmitted,
+        // Moves remain hidden until BOTH players submit for this round
+        p1Moves: bothSubmitted ? r.p1moves : null,
+        p2Moves: bothSubmitted ? r.p2moves : null,
+        p1HP: Number(r.p1hp),
+        p2HP: Number(r.p2hp),
+        winner: r.winner || null,
+        disconnectedUser: r.disconnecteduser || null
+    };
+}
 
 // Helper to get local network IPv4 addresses
 function getLocalIPs() {
@@ -23,12 +77,21 @@ function getLocalIPs() {
 // ---------------------------------------------------------------------
 // SERVER INFO (public — no auth needed)
 // ---------------------------------------------------------------------
-router.get("/server-info", (req, res) => {
+router.get("/server-info", async (req, res) => {
+    let activeRooms = 0;
+    try {
+        await ensureRoomsTable();
+        const { rows } = await db.query("SELECT COUNT(*)::int AS cnt FROM Rooms");
+        activeRooms = rows[0]?.cnt || 0;
+    } catch (err) {
+        console.error("[ONLINE] server-info room count error:", err.message);
+    }
+
     res.json({
         status: "online",
         ips: getLocalIPs(),
-        port: 3000,
-        activeRooms: rooms.size
+        port: Number(process.env.PORT) || 3000,
+        activeRooms
     });
 });
 
@@ -36,143 +99,211 @@ router.get("/server-info", (req, res) => {
 router.use(verifyToken);
 
 // ---------------------------------------------------------------------
-// 1V1 DUEL ROOMS
+// 1V1 DUEL ROOMS (PostgreSQL-backed for serverless & multi-instance safety)
 // ---------------------------------------------------------------------
 
-// Helper: Generate unique 4-digit room code
-function generateRoomCode() {
-    let code;
-    do {
-        code = Math.floor(1000 + Math.random() * 9000).toString();
-    } while (rooms.has(code));
-    return code;
-}
-
 // CREATE ROOM
-router.post("/room/create", (req, res) => {
+router.post("/room/create", async (req, res) => {
     const { host, mapId } = req.body;
     if (!host) {
         return res.json({ success: false, message: "Host username required" });
     }
 
-    const roomCode = generateRoomCode();
-    const room = {
-        roomCode,
-        host,
-        guest: null,
-        mapId: parseInt(mapId) || 0,
-        status: "waiting", // "waiting", "ready", "playing", "round_complete", "finished"
-        currentRound: 1,
-        p1Moves: null,
-        p2Moves: null,
-        p1HP: 100,
-        p2HP: 100,
-        winner: null,
-        createdAt: Date.now(),
-        hostLastSeen: Date.now(),
-        guestLastSeen: null
-    };
+    try {
+        await ensureRoomsTable();
 
-    rooms.set(roomCode, room);
-    console.log(`[ONLINE] Room ${roomCode} created by ${host}`);
+        // Opportunistic cleanup of stale rooms (>30 min inactive)
+        await db.query(
+            `DELETE FROM Rooms
+             WHERE GREATEST(CreatedAt, COALESCE(HostLastSeen, CreatedAt), COALESCE(GuestLastSeen, CreatedAt))
+                   < NOW() - ($1::int * INTERVAL '1 minute')`,
+            [ROOM_TTL_MINUTES]
+        );
 
-    res.json({ success: true, roomCode, room });
+        const parsedMapId = parseInt(mapId, 10) || 0;
+        let createdRoom = null;
+
+        for (let attempt = 0; attempt < 15; attempt++) {
+            const candidateCode = Math.floor(1000 + Math.random() * 9000).toString();
+            const { rows } = await db.query(
+                `INSERT INTO Rooms (RoomCode, Host, MapID, Status, CurrentRound, P1HP, P2HP, CreatedAt, HostLastSeen)
+                 VALUES ($1, $2, $3, 'waiting', 1, 100, 100, NOW(), NOW())
+                 ON CONFLICT (RoomCode) DO NOTHING
+                 RETURNING *`,
+                [candidateCode, host, parsedMapId]
+            );
+            if (rows.length > 0) {
+                createdRoom = rows[0];
+                break;
+            }
+        }
+
+        if (!createdRoom) {
+            return res.status(500).json({ success: false, message: "Could not allocate a unique room code" });
+        }
+
+        const room = formatRoomRow(createdRoom);
+        console.log(`[ONLINE] Room ${room.roomCode} created by ${host}`);
+        res.json({ success: true, roomCode: room.roomCode, room });
+    } catch (err) {
+        console.error("[ONLINE] Create room error:", err);
+        res.status(500).json({ success: false, message: "Database error" });
+    }
 });
 
 // JOIN ROOM
-router.post("/room/join", (req, res) => {
+router.post("/room/join", async (req, res) => {
     const { guest, roomCode } = req.body;
     if (!guest || !roomCode) {
         return res.json({ success: false, message: "Guest username and roomCode required" });
     }
 
-    const room = rooms.get(roomCode.toString().trim());
-    if (!room) {
-        return res.json({ success: false, message: "Room not found" });
+    const code = roomCode.toString().trim();
+    const guestTrimmed = guest.toString().trim();
+
+    try {
+        await ensureRoomsTable();
+
+        const { rows } = await db.query(
+            `UPDATE Rooms
+             SET Guest = $1, Status = 'ready', GuestLastSeen = NOW()
+             WHERE RoomCode = $2
+               AND Status = 'waiting'
+               AND LOWER(Host) != LOWER($1)
+             RETURNING *`,
+            [guestTrimmed, code]
+        );
+
+        if (rows.length === 0) {
+            const existingRes = await db.query("SELECT Host, Status FROM Rooms WHERE RoomCode = $1", [code]);
+            if (existingRes.rows.length === 0) {
+                return res.json({ success: false, message: "Room not found" });
+            }
+            const existing = existingRes.rows[0];
+            if (existing.status !== "waiting") {
+                return res.json({ success: false, message: "Room is already in progress or full" });
+            }
+            if (existing.host && existing.host.toLowerCase() === guestTrimmed.toLowerCase()) {
+                return res.json({ success: false, message: "Cannot join your own room with the same username" });
+            }
+            return res.json({ success: false, message: "Could not join room" });
+        }
+
+        const room = formatRoomRow(rows[0]);
+        console.log(`[ONLINE] ${guestTrimmed} joined Room ${code} with host ${room.host}`);
+        res.json({ success: true, room });
+    } catch (err) {
+        console.error("[ONLINE] Join room error:", err);
+        res.status(500).json({ success: false, message: "Database error" });
     }
-
-    if (room.status !== "waiting") {
-        return res.json({ success: false, message: "Room is already in progress or full" });
-    }
-
-    if (room.host && room.host.toLowerCase() === guest.toString().trim().toLowerCase()) {
-        return res.json({ success: false, message: "Cannot join your own room with the same username" });
-    }
-
-    room.guest = guest;
-    room.status = "ready";
-    room.guestLastSeen = Date.now();
-    console.log(`[ONLINE] ${guest} joined Room ${roomCode} with host ${room.host}`);
-
-    res.json({ success: true, room });
 });
 
 // GET ROOM STATUS
-router.get("/room/status/:roomCode", (req, res) => {
+router.get("/room/status/:roomCode", async (req, res) => {
     const roomCode = req.params.roomCode.toString().trim();
-    const room = rooms.get(roomCode);
-    if (!room) {
-        return res.json({ success: false, message: "Room not found" });
-    }
-
     const { user, isHost } = req.query;
-    const now = Date.now();
-    if (isHost === "true") {
-        room.hostLastSeen = now;
-    } else if (isHost === "false") {
-        room.guestLastSeen = now;
-    } else if (user) {
-        const u = user.toString().trim().toLowerCase();
-        if (room.host && u === room.host.toLowerCase()) room.hostLastSeen = now;
-        if (room.guest && u === room.guest.toLowerCase()) room.guestLastSeen = now;
-    }
 
-    // Heartbeat timeout detection: 60s grace period for mobile OS background suspension
-    if (room.guest && room.status !== "finished") {
-        const TIMEOUT_MS = 60000;
-        if (room.hostLastSeen && (now - room.hostLastSeen > TIMEOUT_MS)) {
-            room.status = "finished";
-            room.winner = room.guest;
-            room.disconnectedUser = room.host;
-            console.log(`[ONLINE] Host ${room.host} timed out (>60s) in Room ${roomCode}. ${room.guest} wins by default!`);
-        } else if (room.guestLastSeen && (now - room.guestLastSeen > TIMEOUT_MS)) {
-            room.status = "finished";
-            room.winner = room.host;
-            room.disconnectedUser = room.guest;
-            console.log(`[ONLINE] Guest ${room.guest} timed out (>60s) in Room ${roomCode}. ${room.host} wins by default!`);
+    try {
+        await ensureRoomsTable();
+
+        let roomRow = null;
+        if (isHost === "true") {
+            const { rows } = await db.query(
+                `UPDATE Rooms
+                 SET HostLastSeen = NOW()
+                 WHERE RoomCode = $1
+                 RETURNING *,
+                           EXTRACT(EPOCH FROM (NOW() - HostLastSeen)) AS host_idle_sec,
+                           EXTRACT(EPOCH FROM (NOW() - GuestLastSeen)) AS guest_idle_sec`,
+                [roomCode]
+            );
+            roomRow = rows[0];
+        } else if (isHost === "false") {
+            const { rows } = await db.query(
+                `UPDATE Rooms
+                 SET GuestLastSeen = NOW()
+                 WHERE RoomCode = $1
+                 RETURNING *,
+                           EXTRACT(EPOCH FROM (NOW() - HostLastSeen)) AS host_idle_sec,
+                           EXTRACT(EPOCH FROM (NOW() - GuestLastSeen)) AS guest_idle_sec`,
+                [roomCode]
+            );
+            roomRow = rows[0];
+        } else if (user) {
+            const u = user.toString().trim();
+            const { rows } = await db.query(
+                `UPDATE Rooms
+                 SET HostLastSeen = CASE WHEN LOWER(Host) = LOWER($2) THEN NOW() ELSE HostLastSeen END,
+                     GuestLastSeen = CASE WHEN Guest IS NOT NULL AND LOWER(Guest) = LOWER($2) THEN NOW() ELSE GuestLastSeen END
+                 WHERE RoomCode = $1
+                 RETURNING *,
+                           EXTRACT(EPOCH FROM (NOW() - HostLastSeen)) AS host_idle_sec,
+                           EXTRACT(EPOCH FROM (NOW() - GuestLastSeen)) AS guest_idle_sec`,
+                [roomCode, u]
+            );
+            roomRow = rows[0];
+        } else {
+            const { rows } = await db.query(
+                `SELECT *,
+                        EXTRACT(EPOCH FROM (NOW() - HostLastSeen)) AS host_idle_sec,
+                        EXTRACT(EPOCH FROM (NOW() - GuestLastSeen)) AS guest_idle_sec
+                 FROM Rooms
+                 WHERE RoomCode = $1`,
+                [roomCode]
+            );
+            roomRow = rows[0];
         }
+
+        if (!roomRow) {
+            return res.json({ success: false, message: "Room not found" });
+        }
+
+        // Heartbeat timeout detection: 60s grace period for mobile OS background suspension
+        if (roomRow.guest && roomRow.status !== "finished") {
+            const hostIdle = Number(roomRow.host_idle_sec);
+            const guestIdle = Number(roomRow.guest_idle_sec);
+
+            if (roomRow.hostlastseen && Number.isFinite(hostIdle) && hostIdle > HEARTBEAT_TIMEOUT_SECONDS) {
+                const { rows: timedOut } = await db.query(
+                    `UPDATE Rooms
+                     SET Status = 'finished', Winner = Guest, DisconnectedUser = Host
+                     WHERE RoomCode = $1 AND Status != 'finished'
+                     RETURNING *`,
+                    [roomCode]
+                );
+                if (timedOut[0]) {
+                    roomRow = timedOut[0];
+                    console.log(`[ONLINE] Host ${roomRow.host} timed out (>60s) in Room ${roomCode}. ${roomRow.guest} wins by default!`);
+                }
+            } else if (roomRow.guestlastseen && Number.isFinite(guestIdle) && guestIdle > HEARTBEAT_TIMEOUT_SECONDS) {
+                const { rows: timedOut } = await db.query(
+                    `UPDATE Rooms
+                     SET Status = 'finished', Winner = Host, DisconnectedUser = Guest
+                     WHERE RoomCode = $1 AND Status != 'finished'
+                     RETURNING *`,
+                    [roomCode]
+                );
+                if (timedOut[0]) {
+                    roomRow = timedOut[0];
+                    console.log(`[ONLINE] Guest ${roomRow.guest} timed out (>60s) in Room ${roomCode}. ${roomRow.host} wins by default!`);
+                }
+            }
+        }
+
+        res.json({
+            success: true,
+            ...formatRoomRow(roomRow)
+        });
+    } catch (err) {
+        console.error("[ONLINE] Room status error:", err);
+        res.status(500).json({ success: false, message: "Database error" });
     }
-
-    const bothSubmitted = !!(room.p1Moves && room.p2Moves);
-
-    res.json({
-        success: true,
-        roomCode: room.roomCode,
-        host: room.host,
-        guest: room.guest,
-        mapId: room.mapId,
-        status: room.status,
-        currentRound: room.currentRound,
-        hostSubmitted: !!room.p1Moves,
-        guestSubmitted: !!room.p2Moves,
-        bothSubmitted,
-        // Moves are secret until BOTH players submit for this round!
-        p1Moves: bothSubmitted ? room.p1Moves : null,
-        p2Moves: bothSubmitted ? room.p2Moves : null,
-        p1HP: room.p1HP,
-        p2HP: room.p2HP,
-        winner: room.winner,
-        disconnectedUser: room.disconnectedUser || null
-    });
 });
 
 // SUBMIT MOVES
-router.post("/room/submitMoves", (req, res) => {
+router.post("/room/submitMoves", async (req, res) => {
     const { roomCode, username, moves, isHost } = req.body;
-    const room = rooms.get(roomCode ? roomCode.toString().trim() : "");
-    if (!room) {
-        return res.json({ success: false, message: "Room not found" });
-    }
+    const code = roomCode ? roomCode.toString().trim() : "";
 
     let parsedMoves;
     try {
@@ -184,123 +315,198 @@ router.post("/room/submitMoves", (req, res) => {
         return res.status(400).json({ success: false, message: "Moves must be an array" });
     }
 
-    const u = (username || "").toString().trim();
-    const matchesHost = !!(room.host && u.toLowerCase() === room.host.toLowerCase());
-    const matchesGuest = !!(room.guest && u.toLowerCase() === room.guest.toLowerCase());
-    const hostSameAsGuest = !!(room.host && room.guest && room.host.toLowerCase() === room.guest.toLowerCase());
+    try {
+        await ensureRoomsTable();
 
-    if (!matchesHost && !matchesGuest) {
-        return res.json({ success: false, message: "User is not part of this room" });
+        const { rows } = await db.query("SELECT * FROM Rooms WHERE RoomCode = $1", [code]);
+        const room = rows[0];
+        if (!room) {
+            return res.json({ success: false, message: "Room not found" });
+        }
+
+        const u = (username || "").toString().trim();
+        const matchesHost = !!(room.host && u.toLowerCase() === room.host.toLowerCase());
+        const matchesGuest = !!(room.guest && u.toLowerCase() === room.guest.toLowerCase());
+        const hostSameAsGuest = !!(room.host && room.guest && room.host.toLowerCase() === room.guest.toLowerCase());
+
+        if (!matchesHost && !matchesGuest) {
+            return res.json({ success: false, message: "User is not part of this room" });
+        }
+
+        let assignToHost;
+        if (typeof isHost === "boolean") {
+            assignToHost = isHost;
+        } else if (hostSameAsGuest) {
+            assignToHost = !room.p1moves;
+        } else {
+            assignToHost = matchesHost;
+        }
+
+        const movesJson = JSON.stringify(parsedMoves);
+        let updatedRow;
+
+        if (assignToHost) {
+            const up = await db.query(
+                `UPDATE Rooms
+                 SET P1Moves = $1::jsonb,
+                     HostLastSeen = NOW(),
+                     Status = CASE WHEN P2Moves IS NOT NULL THEN 'round_complete' ELSE Status END
+                 WHERE RoomCode = $2
+                 RETURNING (P1Moves IS NOT NULL AND P2Moves IS NOT NULL) AS both_submitted`,
+                [movesJson, code]
+            );
+            updatedRow = up.rows[0];
+            console.log(`[ONLINE] Room ${code} - ${u} (Host) submitted moves:`, parsedMoves);
+        } else {
+            const up = await db.query(
+                `UPDATE Rooms
+                 SET P2Moves = $1::jsonb,
+                     GuestLastSeen = NOW(),
+                     Status = CASE WHEN P1Moves IS NOT NULL THEN 'round_complete' ELSE Status END
+                 WHERE RoomCode = $2
+                 RETURNING (P1Moves IS NOT NULL AND P2Moves IS NOT NULL) AS both_submitted`,
+                [movesJson, code]
+            );
+            updatedRow = up.rows[0];
+            console.log(`[ONLINE] Room ${code} - ${u} (Guest) submitted moves:`, parsedMoves);
+        }
+
+        const bothSubmitted = !!(updatedRow && updatedRow.both_submitted);
+        if (bothSubmitted) {
+            console.log(`[ONLINE] Room ${code} - Both players submitted moves! Ready to simulate.`);
+        }
+
+        res.json({ success: true, bothSubmitted });
+    } catch (err) {
+        console.error("[ONLINE] Submit moves error:", err);
+        res.status(500).json({ success: false, message: "Database error" });
     }
-
-    // Prefer explicit role flag (allows testing Host & Guest under the same account); fallback to empty slot when same account
-    let assignToHost;
-    if (typeof isHost === "boolean") {
-        assignToHost = isHost;
-    } else if (hostSameAsGuest) {
-        assignToHost = !room.p1Moves;
-    } else {
-        assignToHost = matchesHost;
-    }
-
-    if (assignToHost) {
-        room.p1Moves = parsedMoves;
-        console.log(`[ONLINE] Room ${roomCode} - ${u} (Host) submitted moves:`, parsedMoves);
-    } else {
-        room.p2Moves = parsedMoves;
-        console.log(`[ONLINE] Room ${roomCode} - ${u} (Guest) submitted moves:`, parsedMoves);
-    }
-
-    const bothSubmitted = !!(room.p1Moves && room.p2Moves);
-    if (bothSubmitted) {
-        room.status = "round_complete";
-        console.log(`[ONLINE] Room ${roomCode} - Both players submitted moves! Ready to simulate.`);
-    }
-
-    res.json({ success: true, bothSubmitted });
 });
 
 // ADVANCE TO NEXT ROUND
-router.post("/room/nextRound", (req, res) => {
+router.post("/room/nextRound", async (req, res) => {
     const { roomCode, round, p1HP, p2HP } = req.body;
-    const room = rooms.get(roomCode ? roomCode.toString().trim() : "");
-    if (!room) {
-        return res.json({ success: false, message: "Room not found" });
+    const code = roomCode ? roomCode.toString().trim() : "";
+
+    const parsedP1HP = p1HP !== undefined && p1HP !== null ? parseInt(p1HP, 10) : null;
+    const parsedP2HP = p2HP !== undefined && p2HP !== null ? parseInt(p2HP, 10) : null;
+    const parsedRound = round !== undefined && round !== null ? parseInt(round, 10) : null;
+
+    try {
+        await ensureRoomsTable();
+
+        const { rows } = await db.query(
+            `UPDATE Rooms
+             SET P1HP = COALESCE($2, P1HP),
+                 P2HP = COALESCE($3, P2HP),
+                 CurrentRound = COALESCE($4, CurrentRound + 1),
+                 P1Moves = NULL,
+                 P2Moves = NULL,
+                 Status = 'playing'
+             WHERE RoomCode = $1 AND Status != 'finished'
+             RETURNING *`,
+            [
+                code,
+                Number.isFinite(parsedP1HP) ? parsedP1HP : null,
+                Number.isFinite(parsedP2HP) ? parsedP2HP : null,
+                Number.isFinite(parsedRound) && parsedRound > 0 ? parsedRound : null
+            ]
+        );
+
+        let roomRow = rows[0];
+        if (!roomRow) {
+            const existing = await db.query("SELECT * FROM Rooms WHERE RoomCode = $1", [code]);
+            if (existing.rows.length === 0) {
+                return res.json({ success: false, message: "Room not found" });
+            }
+            roomRow = existing.rows[0];
+        } else {
+            console.log(`[ONLINE] Room ${code} advanced to Round ${roomRow.currentround}`);
+        }
+
+        res.json({ success: true, room: formatRoomRow(roomRow) });
+    } catch (err) {
+        console.error("[ONLINE] nextRound error:", err);
+        res.status(500).json({ success: false, message: "Database error" });
     }
-
-    if (p1HP !== undefined) room.p1HP = parseInt(p1HP);
-    if (p2HP !== undefined) room.p2HP = parseInt(p2HP);
-
-    room.currentRound = parseInt(round) || (room.currentRound + 1);
-    room.p1Moves = null;
-    room.p2Moves = null;
-    room.status = "playing";
-
-    console.log(`[ONLINE] Room ${roomCode} advanced to Round ${room.currentRound}`);
-    res.json({ success: true, room });
 });
 
 // FINISH MATCH
-router.post("/room/finishMatch", (req, res) => {
+router.post("/room/finishMatch", async (req, res) => {
     const { roomCode, winner } = req.body;
-    const room = rooms.get(roomCode ? roomCode.toString().trim() : "");
-    if (!room) {
-        return res.json({ success: false, message: "Room not found" });
+    const code = roomCode ? roomCode.toString().trim() : "";
+
+    try {
+        await ensureRoomsTable();
+
+        const { rows } = await db.query(
+            `UPDATE Rooms
+             SET Winner = $2, Status = 'finished'
+             WHERE RoomCode = $1
+             RETURNING RoomCode`,
+            [code, winner]
+        );
+
+        if (rows.length === 0) {
+            return res.json({ success: false, message: "Room not found" });
+        }
+
+        console.log(`[ONLINE] Room ${code} finished. Winner: ${winner}`);
+        res.json({ success: true });
+    } catch (err) {
+        console.error("[ONLINE] finishMatch error:", err);
+        res.status(500).json({ success: false, message: "Database error" });
     }
-
-    room.winner = winner;
-    room.status = "finished";
-    console.log(`[ONLINE] Room ${roomCode} finished. Winner: ${winner}`);
-
-    res.json({ success: true });
 });
 
 // LEAVE / DISCONNECT ROOM
-router.post("/room/leave", (req, res) => {
+router.post("/room/leave", async (req, res) => {
     const { roomCode, username, isHost: bodyIsHost } = req.body;
-    const room = rooms.get(roomCode ? roomCode.toString().trim() : "");
-    if (room) {
-        const u = (username || "").toString().trim().toLowerCase();
-        const isHost = typeof bodyIsHost === "boolean" ? bodyIsHost : (room.host && u === room.host.toLowerCase());
-        const isGuest = typeof bodyIsHost === "boolean" ? !bodyIsHost : (room.guest && u === room.guest.toLowerCase());
+    const code = roomCode ? roomCode.toString().trim() : "";
 
-        if (room.status !== "finished" && room.guest) {
-            // If match had 2 players, the other player wins by default!
-            const remainingPlayer = isHost ? room.guest : room.host;
-            const leaverName = isHost ? room.host : room.guest;
-            room.status = "finished";
-            room.winner = remainingPlayer;
-            room.disconnectedUser = leaverName;
-            console.log(`[ONLINE] ${leaverName} left Room ${roomCode}. ${remainingPlayer} wins by default!`);
-            return res.json({ success: true, winner: remainingPlayer, message: `${leaverName} disconnected.` });
+    try {
+        await ensureRoomsTable();
+
+        const { rows } = await db.query("SELECT * FROM Rooms WHERE RoomCode = $1", [code]);
+        const room = rows[0];
+
+        if (room) {
+            const u = (username || "").toString().trim().toLowerCase();
+            const isHost = typeof bodyIsHost === "boolean" ? bodyIsHost : !!(room.host && u === room.host.toLowerCase());
+            const isGuest = typeof bodyIsHost === "boolean" ? !bodyIsHost : !!(room.guest && u === room.guest.toLowerCase());
+
+            if (room.status !== "finished" && room.guest) {
+                const remainingPlayer = isHost ? room.guest : room.host;
+                const leaverName = isHost ? room.host : room.guest;
+
+                await db.query(
+                    `UPDATE Rooms
+                     SET Status = 'finished', Winner = $2, DisconnectedUser = $3
+                     WHERE RoomCode = $1`,
+                    [code, remainingPlayer, leaverName]
+                );
+
+                console.log(`[ONLINE] ${leaverName} left Room ${code}. ${remainingPlayer} wins by default!`);
+                return res.json({ success: true, winner: remainingPlayer, message: `${leaverName} disconnected.` });
+            }
+
+            if (isHost) {
+                await db.query("DELETE FROM Rooms WHERE RoomCode = $1", [code]);
+                console.log(`[ONLINE] Room ${code} closed by host`);
+            } else if (isGuest) {
+                await db.query(
+                    "UPDATE Rooms SET Guest = NULL, GuestLastSeen = NULL, Status = 'waiting' WHERE RoomCode = $1",
+                    [code]
+                );
+                console.log(`[ONLINE] Guest left Room ${code}`);
+            }
         }
 
-        if (isHost) {
-            rooms.delete(roomCode);
-            console.log(`[ONLINE] Room ${roomCode} closed by host`);
-        } else if (isGuest) {
-            room.guest = null;
-            room.status = "waiting";
-            console.log(`[ONLINE] Guest left Room ${roomCode}`);
-        }
+        res.json({ success: true });
+    } catch (err) {
+        console.error("[ONLINE] leave error:", err);
+        res.status(500).json({ success: false, message: "Database error" });
     }
-    res.json({ success: true });
 });
-
-// Prune abandoned or completed rooms older than 30 minutes to avoid unbounded memory growth
-const ROOM_TTL_MS = 30 * 60 * 1000;
-setInterval(() => {
-    const now = Date.now();
-    for (const [code, room] of rooms.entries()) {
-        const lastActivity = Math.max(
-            room.createdAt || 0,
-            room.hostLastSeen || 0,
-            room.guestLastSeen || 0
-        );
-        if (now - lastActivity > ROOM_TTL_MS) {
-            rooms.delete(code);
-        }
-    }
-}, 5 * 60 * 1000).unref();
 
 module.exports = router;

@@ -61,6 +61,24 @@ CREATE TABLE IF NOT EXISTS Rules (
     RightText TEXT
 );
 
+CREATE TABLE IF NOT EXISTS Rooms (
+    RoomCode VARCHAR(10) PRIMARY KEY,
+    Host VARCHAR(50) NOT NULL,
+    Guest VARCHAR(50) NULL,
+    MapID INT NOT NULL DEFAULT 0,
+    Status VARCHAR(30) NOT NULL DEFAULT 'waiting',
+    CurrentRound INT NOT NULL DEFAULT 1,
+    P1Moves JSONB NULL,
+    P2Moves JSONB NULL,
+    P1HP INT NOT NULL DEFAULT 100,
+    P2HP INT NOT NULL DEFAULT 100,
+    Winner VARCHAR(50) NULL,
+    DisconnectedUser VARCHAR(50) NULL,
+    CreatedAt TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    HostLastSeen TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    GuestLastSeen TIMESTAMPTZ NULL
+);
+
 -- Seed maps, map stats, and 1v1 rules idempotently
 INSERT INTO Maps (MapID, MapName) VALUES
 (1, 'Castle Arena'),

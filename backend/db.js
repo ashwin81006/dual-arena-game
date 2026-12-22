@@ -3,11 +3,12 @@ const { Pool } = require("pg");
 const connectionString = process.env.DATABASE_URL;
 const useSsl = process.env.DB_SSL === "true" ||
     (connectionString && (connectionString.includes("sslmode=require") || connectionString.includes("neon.tech")));
+const maxConnections = Number(process.env.DB_POOL_MAX) || (process.env.VERCEL ? 5 : 10);
 
 const poolConfig = connectionString
     ? {
         connectionString,
-        max: Number(process.env.DB_POOL_MAX) || 10,
+        max: maxConnections,
         idleTimeoutMillis: 30000,
         connectionTimeoutMillis: 10000,
         ...(useSsl ? { ssl: { rejectUnauthorized: false } } : {})
@@ -18,7 +19,7 @@ const poolConfig = connectionString
         user: process.env.DB_USER || "postgres",
         password: process.env.DB_PASSWORD || "postgres",
         database: process.env.DB_NAME || "DuelArenaDB",
-        max: Number(process.env.DB_POOL_MAX) || 10,
+        max: maxConnections,
         idleTimeoutMillis: 30000,
         connectionTimeoutMillis: 10000,
         ...(useSsl ? { ssl: { rejectUnauthorized: false } } : {})
@@ -30,21 +31,23 @@ pool.on("error", (err) => {
     console.error("Unexpected PostgreSQL pool error:", err.message);
 });
 
-pool.connect()
-    .then(async (client) => {
-        console.log("PostgreSQL Pool Connected");
-        try {
-            await client.query("ALTER TABLE Users ALTER COLUMN Password TYPE VARCHAR(255)");
-        } catch (err) {
-            if (err.code !== "42P01") {
-                console.warn("⚠️ Users.Password schema check:", err.message);
+if (!process.env.VERCEL) {
+    pool.connect()
+        .then(async (client) => {
+            console.log("PostgreSQL Pool Connected");
+            try {
+                await client.query("ALTER TABLE Users ALTER COLUMN Password TYPE VARCHAR(255)");
+            } catch (err) {
+                if (err.code !== "42P01") {
+                    console.warn("⚠️ Users.Password schema check:", err.message);
+                }
+            } finally {
+                client.release();
             }
-        } finally {
-            client.release();
-        }
-    })
-    .catch((err) => {
-        console.error("❌ PostgreSQL Pool Error:", err.message);
-    });
+        })
+        .catch((err) => {
+            console.error("❌ PostgreSQL Pool Error:", err.message);
+        });
+}
 
 module.exports = pool;
