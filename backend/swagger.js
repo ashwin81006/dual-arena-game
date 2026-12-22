@@ -7,6 +7,10 @@ const swaggerSpec = {
     },
     servers: [
         {
+            url: "/",
+            description: "Current Server"
+        },
+        {
             url: "http://localhost:3000",
             description: "Local Development Server"
         }
@@ -240,7 +244,7 @@ const swaggerSpec = {
         "/match/saveMatch": {
             post: {
                 tags: ["Match"],
-                summary: "Save a completed match and its round moves to MySQL",
+                summary: "Save a completed match and its round moves to PostgreSQL",
                 security: [{ bearerAuth: [] }],
                 requestBody: {
                     required: true,

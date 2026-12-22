@@ -1,6 +1,5 @@
 const express = require("express");
 const cors = require("cors");
-const swaggerUi = require("swagger-ui-express");
 require("dotenv").config();
 
 const swaggerSpec = require("./swagger");
@@ -26,7 +25,31 @@ app.get("/health", (req, res) => {
 
 // Gate Swagger Docs in production unless explicitly enabled
 if (!isProduction || process.env.ENABLE_SWAGGER === "true") {
-    app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(swaggerSpec));
+    const swaggerHtml = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Duel Arena API Docs</title>
+  <link rel="stylesheet" href="https://unpkg.com/swagger-ui-dist@5/swagger-ui.css" />
+</head>
+<body>
+  <div id="swagger-ui"></div>
+  <script src="https://unpkg.com/swagger-ui-dist@5/swagger-ui-bundle.js"></script>
+  <script src="https://unpkg.com/swagger-ui-dist@5/swagger-ui-standalone-preset.js"></script>
+  <script>
+    window.onload = function () {
+      SwaggerUIBundle({
+        url: "/api-docs.json",
+        dom_id: "#swagger-ui",
+        presets: [SwaggerUIBundle.presets.apis, SwaggerUIStandalonePreset],
+        layout: "StandaloneLayout"
+      });
+    };
+  </script>
+</body>
+</html>`;
+
+    app.get(["/api-docs", "/api-docs/"], (req, res) => res.type("html").send(swaggerHtml));
     app.get("/api-docs.json", (req, res) => res.json(swaggerSpec));
 }
 
