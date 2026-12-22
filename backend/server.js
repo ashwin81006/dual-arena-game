@@ -15,7 +15,11 @@ app.use(cors());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
-// Healthcheck endpoint for hosting platforms
+// Healthcheck & root endpoint for hosting platforms (Hugging Face Spaces, etc.)
+app.get("/", (req, res) => {
+    res.json({ status: "ok", service: "Duel Arena API" });
+});
+
 app.get("/health", (req, res) => {
     res.json({ status: "ok", uptime: Math.floor(process.uptime()) });
 });
